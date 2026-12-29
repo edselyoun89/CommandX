@@ -1,0 +1,364 @@
+.row.switches {
+  gap: 2px;
+  flex: none;
+}
+.lang {
+  font: 500 13px var(--mono);
+  padding: 7px;
+}
+.land-head .switches {
+  margin-left: auto;
+}
+.rental-link {
+  display: flex;
+  border-block: 1px solid var(--line);
+  color: var(--sub);
+  margin-bottom: 22px;
+  padding: 14px 0;
+  gap: 10px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+  background: transparent;
+  border-inline: 0;
+  border-radius: 0;
+}
+.rental-link svg {
+  color: var(--accent);
+}
+.try-cloud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 26px;
+  margin-top: 68px;
+  padding: 42px 0;
+  border-block: 1px solid var(--line);
+}
+.try-cloud h2 {
+  font-size: clamp(26px, 3.2vw, 42px);
+}
+.try-cloud p {
+  max-width: 570px;
+  font-size: 16px;
+}
+.try-cloud .btn {
+  flex: none;
+  padding: 12px 18px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0.55;
+      translate: 0 6px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+  @keyframes rack-in {
+    from {
+      translate: 0 -22px;
+      opacity: 0.5;
+    }
+    to {
+      translate: 0 0;
+      opacity: 1;
+    }
+  }
+  @keyframes signal {
+    0%,
+    32%,
+    44%,
+    100% {
+      opacity: 1;
+    }
+    37%,
+    49%,
+    62% {
+      opacity: 0.24;
+    }
+    55% {
+      opacity: 0.85;
+    }
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0.3;
+      scale: 0.99;
+      translate: 0 6px;
+    }
+    to {
+      opacity: 1;
+      scale: 1;
+      translate: 0 0;
+    }
+  }
+  @keyframes draw {
+    from {
+      translate: 100% 0;
+    }
+    to {
+      translate: 0 0;
+    }
+  }
+  @keyframes load {
+    from {
+      scale: 0 1;
+    }
+    to {
+      scale: 1 1;
+    }
+  }
+  @keyframes breathe {
+    to {
+      opacity: 0.4;
+    }
+  }
+  @keyframes cursor {
+    50% {
+      opacity: 0.25;
+    }
+  }
+  .unit {
+    animation: rack-in 0.64s cubic-bezier(0.16, 0.76, 0.28, 1) backwards;
+    transition: translate 0.42s cubic-bezier(0.25, 0.68, 0.22, 1);
+  }
+  .unit-0 {
+    animation-delay: 0.14s;
+  }
+  .unit-1 {
+    animation-delay: 0.07s;
+  }
+  .led {
+    animation: signal 3.8s ease-in-out 4;
+  }
+  .led-1 {
+    animation-delay: -0.73s;
+  }
+  .led-2 {
+    animation-delay: -1.6s;
+  }
+  .led-3 {
+    animation-delay: -2.3s;
+  }
+  .unit-0 .led {
+    animation-duration: 4.7s;
+  }
+  .unit-1 .led {
+    animation-duration: 3.1s;
+  }
+  .hero h1 span {
+    animation: cursor 1.4s ease-in-out 3;
+  }
+  .page:not(:has(.full)),
+  .demo-content,
+  .demo tbody,
+  .size-choice i svg,
+  .cloud [role='status'] {
+    animation: rise 0.225s ease-out;
+  }
+  dialog[open]:not(.drawer) {
+    animation: reveal 0.16s ease-out;
+  }
+  .drawer[open] {
+    animation: draw 0.24s cubic-bezier(0.22, 0.74, 0.2, 1);
+  }
+  .skeleton i {
+    animation: breathe 0.84s alternate infinite;
+  }
+  .skeleton i:nth-child(2) {
+    animation-delay: 0.12s;
+  }
+  .skeleton i:nth-child(3) {
+    animation-delay: 0.24s;
+  }
+  .meter i {
+    animation: load 0.5s ease-out;
+    transform-origin: left;
+    transition: width 0.38s;
+  }
+  .btn svg,
+  .rental-link svg,
+  .rental-row svg:last-child,
+  .list-link svg:last-child {
+    transition: translate 0.18s;
+  }
+  .btn:active,
+  button:active:not(:disabled) {
+    scale: 0.98;
+  }
+  .side a,
+  .resource,
+  .demo td {
+    transition:
+      background 0.15s,
+      color 0.15s;
+  }
+  @media (hover: hover) {
+    .rack:hover .unit-0 {
+      translate: 0 -11px;
+    }
+    .rack:hover .unit-2 {
+      translate: 0 11px;
+    }
+    .rack:hover .led {
+      animation-iteration-count: infinite;
+    }
+    .btn:hover .lucide-arrow-right,
+    .rental-row:hover svg:last-child,
+    .rental-link:hover svg {
+      translate: 4px 0;
+    }
+    .list-link:hover svg:last-child {
+      translate: 2px -2px;
+    }
+    .btn:hover .lucide-arrow-down {
+      translate: 0 3px;
+    }
+  }
+}
+@media (max-width: 930px) {
+  .landing .land-head nav {
+    display: none;
+  }
+  .try-cloud {
+    flex-direction: column;
+    align-items: flex-start;
+    margin-top: 38px;
+  }
+  .shell .top {
+    gap: 4px;
+  }
+  .top .crumb {
+    max-width: 23vw;
+  }
+}
+@media (max-width: 640px) {
+  .shell .top .crumb {
+    max-width: 20vw;
+  }
+  .shell .top b.crumb,
+  .shell .top > .lucide-chevron-right {
+    display: none;
+  }
+  .landing .land-head {
+    gap: 7px;
+  }
+  .landing .land-head .brand {
+    gap: 5px;
+  }
+  .switches .lang {
+    padding: 4px 6px;
+  }
+  .row.switches {
+    gap: 0;
+  }
+  .side nav a,
+  .drawer nav a,
+  button:not(.text),
+  .btn {
+    min-height: 44px;
+  }
+  .top .mobile .profile-menu-toggle {
+    padding: 5px;
+  }
+  .try-cloud {
+    padding: 26px 0;
+  }
+  .try-cloud .stack {
+    gap: 12px;
+  }
+  .landing footer {
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .landing .hero h1 {
+    font-size: clamp(36px, 11vw, 60px);
+  }
+  .landing .hero .btn {
+    padding-inline: 9px;
+    font-size: 14px;
+  }
+  .landing .hero .row {
+    gap: 2px;
+  }
+  .page .host-row {
+    grid-template-columns: 1fr 84px;
+  }
+  .shell .top .quick {
+    padding: 6px;
+  }
+  .tabs {
+    scrollbar-width: thin;
+  }
+  .avatar-cropper-modal {
+    padding-inline: 5px;
+  }
+  .avatar-cropper-content {
+    gap: 10px;
+  }
+  .avatar-cropper-header,
+  .avatar-cropper-actions,
+  .avatar-cropper-controls {
+    padding: 0 6px;
+  }
+}
+@media (max-width: 365px) {
+  .landing .land-head .brand svg {
+    width: 23px;
+  }
+  .landing .land-head .brand {
+    font-size: 17px;
+  }
+  .landing .land-head .switches .icon {
+    min-width: 32px;
+  }
+  .landing .land-head .enter {
+    font-size: 14px;
+  }
+  .landing .land-head {
+    gap: 4px;
+  }
+  .page .file-buttons > * {
+    font-size: 13px;
+    padding: 7px;
+  }
+  .page .file-buttons svg {
+    width: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .shell .top .crumb {
+    max-width: none;
+    flex: 1;
+  }
+  .account-grid > div.stack {
+    order: -1;
+  }
+  .account-grid:has(form input:not([readonly])) > div.stack {
+    order: 1;
+  }
+  .account-grid > .stack > .box.stack {
+    gap: 12px;
+  }
+  .account-grid > .stack > .box.stack .list-link {
+    padding-top: 10px;
+  }
+}
+@media (min-width: 821px) and (max-width: 980px) {
+  .top .quick {
+    min-width: 140px;
+  }
+}
+@media (max-width: 460px) {
+  .quick span,
+  .quick kbd {
+    display: none;
+  }
+}

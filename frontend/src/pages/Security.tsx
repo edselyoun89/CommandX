@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -22,16 +23,34 @@ export default function Security() {
   const actions: { id: Action; label: string; text: string }[] = [
     {
       id: enabled ? 'disable' : 'begin',
-      label: enabled ? 'Отключить второй фактор' : 'Включить второй фактор',
+      label: enabled
+        ? tr('Отключить второй фактор', 'Disable two-factor authentication')
+        : tr('Включить второй фактор', 'Enable two-factor authentication'),
       text: enabled
-        ? 'Код из приложения требуется при каждом входе.'
-        : 'Подойдёт приложение для одноразовых кодов TOTP.',
+        ? tr(
+            'Код из приложения требуется при каждом входе.',
+            'An authenticator code is required on each sign-in.',
+          )
+        : tr(
+            'Подойдёт приложение для одноразовых кодов TOTP.',
+            'Use an authenticator app that supports TOTP.',
+          ),
     },
-    { id: 'password', label: 'Сменить пароль', text: 'Укажите новый пароль длиной от 8 символов.' },
+    {
+      id: 'password',
+      label: tr('Сменить пароль', 'Change password'),
+      text: tr(
+        'Укажите новый пароль длиной от 8 символов.',
+        'Choose a new password with at least 8 characters.',
+      ),
+    },
     {
       id: 'revoke',
-      label: 'Завершить все сеансы',
-      text: 'Потребуется заново войти на всех устройствах, включая это.',
+      label: tr('Завершить все сеансы', 'End all sessions'),
+      text: tr(
+        'Потребуется заново войти на всех устройствах, включая это.',
+        'You will need to sign in again on every device, including this one.',
+      ),
     },
   ]
   function reset(next: Action | null) {
@@ -63,7 +82,11 @@ export default function Security() {
       }
     } catch (reason) {
       const body = axios.isAxiosError(reason) && reason.response?.data
-      setError(body?.error || body?.detail || 'Не удалось сохранить изменения. Повторите попытку.')
+      setError(
+        body?.error ||
+          body?.detail ||
+          tr('Не удалось сохранить изменения. Повторите попытку.', 'Could not save your changes. Try again.'),
+      )
     } finally {
       setBusy(false)
     }
@@ -71,18 +94,20 @@ export default function Security() {
   return (
     <div className="security-page">
       <article>
-        <Link to="/profile">← Профиль</Link>
-        <h1>Безопасность и вход</h1>
-        {security.isLoading && <p role="status">Загрузка…</p>}
+        <Link to="/profile">{tr('← Профиль', '← Profile')}</Link>
+        <h1>{tr('Безопасность и вход', 'Sign-in & security')}</h1>
+        {security.isLoading && <p role="status">{tr('Загрузка…', 'Loading…')}</p>}
         {security.isError && (
           <p role="alert">
-            Настройки недоступны. <button onClick={() => security.refetch()}>Повторить</button>
+            {tr('Настройки недоступны.', 'Settings unavailable.')}{' '}
+            <button onClick={() => security.refetch()}>{tr('Повторить', 'Retry')}</button>
           </p>
         )}
         {security.data && !action && (
           <>
             <p>
-              Двухфакторная аутентификация <strong>{enabled ? 'включена' : 'выключена'}</strong>
+              {tr('Двухфакторная аутентификация', 'Two-factor authentication')}{' '}
+              <strong>{enabled ? tr('включена', 'enabled') : tr('выключена', 'disabled')}</strong>
             </p>
             {actions.map((item) => (
               <section key={item.id}>
@@ -90,7 +115,7 @@ export default function Security() {
                   <h2>{item.label}</h2>
                   <p>{item.text}</p>
                 </div>
-                <button onClick={() => reset(item.id)}>Настроить</button>
+                <button onClick={() => reset(item.id)}>{tr('Настроить', 'Configure')}</button>
               </section>
             ))}
           </>
@@ -99,21 +124,23 @@ export default function Security() {
           <form className="stack" onSubmit={submit}>
             <h2>
               {action === 'enable'
-                ? 'Подтверждение второго фактора'
+                ? tr('Подтверждение второго фактора', 'Confirm two-factor authentication')
                 : actions.find((a) => a.id === action)?.label}
             </h2>
             {setup && (
               <>
                 <p>
-                  Отсканируйте QR-код или внесите ключ вручную. На настройку есть 5 минут. Сохраните ключ в
-                  менеджере паролей на случай потери устройства.
+                  {tr(
+                    'Отсканируйте QR-код или внесите ключ вручную. На настройку есть 5 минут. Сохраните ключ в менеджере паролей на случай потери устройства.',
+                    'Scan the QR code or enter the key manually within five minutes. Save the key in a password manager in case you lose your device.',
+                  )}{' '}
                 </p>
-                <img alt="QR-код для приложения" src={setup.qr} />
+                <img alt={tr('QR-код для приложения', 'Authenticator QR code')} src={setup.qr} />
                 <code>{setup.secret}</code>
               </>
             )}
             <label>
-              Текущий пароль
+              {tr('Текущий пароль', 'Current password')}{' '}
               <input
                 required
                 type="password"
@@ -124,7 +151,7 @@ export default function Security() {
             </label>
             {action === 'password' && (
               <label>
-                Новый пароль
+                {tr('Новый пароль', 'New password')}{' '}
                 <input
                   type="password"
                   autoComplete="new-password"
@@ -138,7 +165,7 @@ export default function Security() {
             )}
             {(enabled || setup) && (
               <label>
-                Код из приложения
+                {tr('Код из приложения', 'Authenticator code')}{' '}
                 <input
                   required
                   pattern="[0-9]{6}"
@@ -152,16 +179,18 @@ export default function Security() {
             )}
             {action !== 'begin' && (
               <p>
-                После подтверждения все сеансы завершатся. Для входа дождитесь следующего кода, если включён
-                второй фактор.
+                {tr(
+                  'После подтверждения все сеансы завершатся. Для входа дождитесь следующего кода, если включён второй фактор.',
+                  'Confirming ends all sessions. If two-factor authentication is enabled, wait for the next code before signing in.',
+                )}{' '}
               </p>
             )}
             {error && <p role="alert">{error}</p>}
             <button className="primary" type="submit" disabled={busy}>
-              {action === 'begin' ? 'Получить QR-код' : 'Подтвердить'}
+              {action === 'begin' ? tr('Получить QR-код', 'Get QR code') : tr('Подтвердить', 'Confirm')}
             </button>
             <button type="button" disabled={busy} onClick={() => reset(null)}>
-              Отмена
+              {tr('Отмена', 'Cancel')}{' '}
             </button>
           </form>
         )}

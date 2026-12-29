@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -30,7 +31,10 @@ export default function Profile() {
   const src = avatar === undefined ? p.avatar : preview
   return (
     <>
-      <Title title="Профиль" hint="Личные данные и параметры аккаунта" />
+      <Title
+        title={tr('Профиль', 'Profile')}
+        hint={tr('Личные данные и параметры аккаунта', 'Personal details and account settings')}
+      />
       <div className="account-grid">
         <form
           className="box stack"
@@ -42,12 +46,16 @@ export default function Profile() {
         >
           <div className="row wrap">
             <div className="avatar">
-              {src ? <img alt="Аватар" src={src} /> : p.username.slice(0, 2).toUpperCase()}
+              {src ? (
+                <img alt={tr('Аватар', 'Profile picture')} src={src} />
+              ) : (
+                p.username.slice(0, 2).toUpperCase()
+              )}
             </div>
             <div>
               <h2>{p.username}</h2>
               <p>
-                {p.is_staff ? 'Администратор' : 'Пользователь'} · ID {p.id}
+                {p.is_staff ? tr('Администратор', 'Administrator') : tr('Пользователь', 'User')} · ID {p.id}
               </p>
             </div>
           </div>
@@ -55,7 +63,7 @@ export default function Profile() {
             <div className="row wrap">
               <label className="btn file-pick">
                 <ImagePlus />
-                Выбрать фото
+                {tr('Выбрать фото', 'Choose photo')}{' '}
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
@@ -75,13 +83,13 @@ export default function Profile() {
                   }}
                 >
                   <Trash2 />
-                  Убрать фото
+                  {tr('Убрать фото', 'Remove photo')}{' '}
                 </button>
               )}
             </div>
           )}
           <label>
-            Имя пользователя
+            {tr('Имя пользователя', 'Username')}{' '}
             <input
               name="username"
               required
@@ -92,7 +100,7 @@ export default function Profile() {
             />
           </label>
           <label>
-            Электронная почта
+            {tr('Электронная почта', 'Email address')}{' '}
             <input
               type="email"
               name="email"
@@ -102,20 +110,22 @@ export default function Profile() {
               defaultValue={p.email}
             />
           </label>
-          <p>Дата регистрации · {date(p.date_joined)}</p>
+          <p>
+            {tr('Дата регистрации ·', 'Joined ·')} {date(p.date_joined)}
+          </p>
           {task.isError && <Failure text={errorText(task.error)} />}
           {task.isSuccess && !edit && (
             <span role="status" className="good">
-              Профиль сохранён
+              {tr('Профиль сохранён', 'Profile saved')}{' '}
             </span>
           )}
           {edit ? (
             <div className="row wrap">
               <button type="submit" disabled={task.isPending} className="primary">
-                Сохранить
+                {tr('Сохранить', 'Save')}{' '}
               </button>
               <button type="button" onClick={reset}>
-                Отмена
+                {tr('Отмена', 'Cancel')}{' '}
               </button>
             </div>
           ) : (
@@ -127,7 +137,7 @@ export default function Profile() {
                 task.reset()
               }}
             >
-              Редактировать профиль
+              {tr('Редактировать профиль', 'Edit profile')}{' '}
             </button>
           )}
         </form>
@@ -135,33 +145,47 @@ export default function Profile() {
           <div className="box stack">
             <span className="eyebrow">
               <i />
-              {p.local_mode ? 'Локальный режим' : 'Тариф ' + p.subscription_type.toUpperCase()}
+              {p.local_mode
+                ? tr('Локальный режим', 'Local mode')
+                : tr('Тариф ', 'Plan ') + p.subscription_type.toUpperCase()}
             </span>
             <Link className="btn primary" to="/servers/create">
               <Plus />
-              Создать подключение
+              {tr('Создать подключение', 'New connection')}{' '}
             </Link>
+            {p.local_mode && (
+              <Link className="btn" to="/cloud/new">
+                {tr('Арендовать демо-сервер', 'Rent a demo server')}
+                <ArrowUpRight />
+              </Link>
+            )}
             <Link to="/servers" className="list-link">
               <Server />
-              Мои серверы
-              <ArrowUpRight />
+              {tr('Мои серверы', 'My servers')} <ArrowUpRight />
             </Link>
             <Link to="/security" className="list-link">
               <ShieldCheck />
-              Безопасность и вход
-              <ArrowUpRight />
+              {tr('Безопасность и вход', 'Sign-in & security')} <ArrowUpRight />
             </Link>
             <Link to="/transactions" className="list-link">
               <Wallet />
-              История транзакций
-              <ArrowUpRight />
+              {tr('История транзакций', 'Transaction history')} <ArrowUpRight />
             </Link>
           </div>
+          {p.local_mode && (
+            <Link className="box row spread" to="/subscriptions">
+              <Wallet />
+              {tr('Тарифы и тестовый баланс', 'Plans & demo balance')}
+              <ArrowUpRight />
+            </Link>
+          )}
           {!p.local_mode && (
             <div className="box stack">
-              <h2>Баланс · {p.balance} ₽</h2>
-              <Link to="/deposit">Пополнить</Link>
-              <Link to="/subscriptions">Подписки</Link>
+              <h2>
+                {tr('Баланс ·', 'Balance ·')} {p.balance} ₽
+              </h2>
+              <Link to="/deposit">{tr('Пополнить', 'Top up')}</Link>
+              <Link to="/subscriptions">{tr('Подписки', 'Subscriptions')}</Link>
             </div>
           )}
         </div>

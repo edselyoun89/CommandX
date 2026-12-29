@@ -1,7 +1,8 @@
+import { tr } from '../locale'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Eye, EyeOff } from 'lucide-react'
-import { Brand, Theme, errorText } from '../ui'
+import { Brand, Language, Theme, errorText } from '../ui'
 import { authApi } from '../api/auth'
 import { useAuth } from '../hooks/useAuth'
 import Rack from '../components/Rack'
@@ -16,7 +17,8 @@ export default function Login({ register = false }: { register?: boolean }) {
     e.preventDefault()
     const fields = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>
     const { username, email, password, password_confirm, otp: code } = fields
-    if (register && password !== password_confirm) return set({ password_confirm: 'Пароли не совпадают' })
+    if (register && password !== password_confirm)
+      return set({ password_confirm: tr('Пароли не совпадают', 'Passwords do not match') })
     set({})
     setBusy(true)
     try {
@@ -24,7 +26,7 @@ export default function Login({ register = false }: { register?: boolean }) {
         ? await authApi.register({ username, email, password, password_confirm })
         : await authApi.login({ username, password, otp: code })
       login(pair.access, pair.refresh, username)
-      window.location.replace('/profile')
+      window.location.replace(location.search === '?next=cloud' ? '/cloud/new' : '/profile')
     } catch (err) {
       const body = axios.isAxiosError(err) && err.response?.data
       if (body?.otp_required) ask(true)
@@ -39,15 +41,26 @@ export default function Login({ register = false }: { register?: boolean }) {
     <div className="auth-page">
       <header className="row spread">
         <Brand />
-        <Theme />
+        <div className="row switches">
+          <Language />
+          <Theme />
+        </div>
       </header>
       <main>
         <div>
-          <h1>{register ? 'Регистрация' : 'Вход в CommandX'}</h1>
+          <h1>{register ? tr('Регистрация', 'Sign up') : tr('Вход в CommandX', 'Sign in to CommandX')}</h1>
           <p>
-            {register ? 'Уже есть аккаунт?' : 'Впервые здесь?'}{' '}
-            <Link className="orange" to={register ? '/login' : '/register'}>
-              {register ? 'Войти' : 'Зарегистрироваться'}
+            {register
+              ? tr('Уже есть аккаунт?', 'Already have an account?')
+              : tr('Впервые здесь?', 'New here?')}{' '}
+            <Link
+              className="orange"
+              to={
+                (register ? '/login' : '/register') +
+                (location.search === '?next=cloud' ? location.search : '')
+              }
+            >
+              {register ? tr('Войти', 'Sign in') : tr('Зарегистрироваться', 'Sign up')}
             </Link>
           </p>
           <form onSubmit={submit} className="stack">
@@ -63,11 +76,11 @@ export default function Login({ register = false }: { register?: boolean }) {
                   <label htmlFor={key}>
                     {
                       {
-                        username: 'Имя пользователя',
-                        email: 'Электронная почта',
-                        password: 'Пароль',
-                        password_confirm: 'Подтверждение пароля',
-                        otp: 'Код из приложения',
+                        username: tr('Имя пользователя', 'Username'),
+                        email: tr('Электронная почта', 'Email address'),
+                        password: tr('Пароль', 'Password'),
+                        password_confirm: tr('Подтверждение пароля', 'Confirm password'),
+                        otp: tr('Код из приложения', 'Authenticator code'),
                       }[key]
                     }
                   </label>
@@ -96,7 +109,7 @@ export default function Login({ register = false }: { register?: boolean }) {
                       <button
                         type="button"
                         className="ghost icon"
-                        aria-label="Показать пароль"
+                        aria-label={tr('Показать пароль', 'Show password')}
                         aria-pressed={show}
                         onClick={() => toggle(!show)}
                       >
@@ -104,14 +117,20 @@ export default function Login({ register = false }: { register?: boolean }) {
                       </button>
                     )}
                   </div>
-                  {register && key === 'password' && <small>Минимум 8 символов</small>}
+                  {register && key === 'password' && (
+                    <small>{tr('Минимум 8 символов', 'At least 8 characters')}</small>
+                  )}
                   {errors[key] && <p role="alert">{errors[key]}</p>}
                 </div>
               )
             })}
             {errors.error && <p role="alert">{errors.error}</p>}
             <button type="submit" className="primary" disabled={busy}>
-              {busy ? 'Проверяем…' : register ? 'Создать аккаунт' : 'Войти'}
+              {busy
+                ? tr('Проверяем…', 'Checking…')
+                : register
+                  ? tr('Создать аккаунт', 'Create account')
+                  : tr('Войти', 'Sign in')}
               <ArrowRight />
             </button>
           </form>

@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useRef, useState, useEffect } from 'react'
 import { Send } from 'lucide-react'
 import { aiApi, type AIMessage } from '../api/ai'
@@ -25,7 +26,7 @@ export default function Assistant({
     fail('')
     try {
       const r = await aiApi.chat({ messages: next.slice(-4), serverId, serverType })
-      if (!r.success) throw new Error(r.error || 'Помощник недоступен')
+      if (!r.success) throw new Error(r.error || tr('Помощник недоступен', 'Assistant unavailable'))
       save([...next, { role: 'assistant', content: r.response }])
       set('')
     } catch (e) {
@@ -35,15 +36,17 @@ export default function Assistant({
     }
   }
   return (
-    <Modal drawer title="Помощник" close={close}>
+    <Modal drawer title={tr('Помощник', 'Assistant')} close={close}>
       <p>
-        Сообщения могут обрабатываться внешней моделью. Не отправляйте пароли и ключи. Проверяйте команды
-        перед запуском. При закрытии история исчезнет.
+        {tr(
+          'Сообщения могут обрабатываться внешней моделью. Не отправляйте пароли и ключи. Проверяйте команды перед запуском. При закрытии история исчезнет.',
+          'Messages may be processed by an external model. Never share passwords or keys. Review commands before running them. Closing this panel clears the conversation.',
+        )}{' '}
       </p>
       <div className="chat stack" aria-live="polite">
         {messages.map((m, i) => (
           <div key={i}>
-            <strong>{m.role === 'user' ? 'Вы' : 'Помощник'}</strong>
+            <strong>{m.role === 'user' ? tr('Вы', 'You') : tr('Помощник', 'Assistant')}</strong>
             {m.content.split(String.fromCharCode(96).repeat(3)).map((s, j) => {
               const code = s.replace(/^[\w+-]*\n/, '')
               return j % 2 ? (
@@ -63,8 +66,8 @@ export default function Assistant({
       <form onSubmit={ask} className="stack">
         <textarea
           required
-          placeholder="Задайте вопрос"
-          aria-label="Вопрос"
+          placeholder={tr('Задайте вопрос', 'Ask a question')}
+          aria-label={tr('Вопрос', 'Question')}
           value={draft}
           disabled={busy}
           onChange={(e) => set(e.target.value)}
@@ -72,7 +75,7 @@ export default function Assistant({
         />
         <button className="primary" disabled={!draft.trim() || busy}>
           <Send />
-          {busy ? 'Ожидаем ответ…' : 'Отправить'}
+          {busy ? tr('Ожидаем ответ…', 'Waiting for a reply…') : tr('Отправить', 'Send')}
         </button>
       </form>
     </Modal>

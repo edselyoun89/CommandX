@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useState, useRef, useEffect } from 'react'
 
 interface AvatarCropperProps {
@@ -9,6 +10,7 @@ interface AvatarCropperProps {
 export default function AvatarCropper({ image, onCrop, onCancel }: AvatarCropperProps) {
   const [preview, setPreview] = useState<string>('')
   const [scale, setScale] = useState(1)
+  const [minimum, setMinimum] = useState(1)
   const [position, setPosition] = useState({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = useState(false)
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
@@ -42,7 +44,8 @@ export default function AvatarCropper({ image, onCrop, onCancel }: AvatarCropper
         }
 
         // Увеличиваем масштаб, чтобы было что обрезать (минимум 1.2x)
-        initialScale = Math.max(initialScale * 1.2, 1.2)
+        setMinimum(initialScale)
+        initialScale *= 1.2
 
         setScale(initialScale)
         setImageLoaded(true)
@@ -56,19 +59,19 @@ export default function AvatarCropper({ image, onCrop, onCancel }: AvatarCropper
         })
       }
       img.onerror = () => {
-        console.error('Ошибка загрузки изображения')
-        alert('Ошибка загрузки изображения')
+        console.error(tr('Ошибка загрузки изображения', 'Image failed to load'))
+        alert(tr('Ошибка загрузки изображения', 'Image failed to load'))
       }
       img.src = e.target?.result as string
     }
     reader.onerror = () => {
-      console.error('Ошибка чтения файла')
-      alert('Ошибка чтения файла')
+      console.error(tr('Ошибка чтения файла', 'Could not read the file'))
+      alert(tr('Ошибка чтения файла', 'Could not read the file'))
     }
     reader.readAsDataURL(image)
   }, [image])
 
-  const handleMouseDown = (e: React.MouseEvent) => {
+  const handleMouseDown = (e: React.PointerEvent) => {
     if (!imageLoaded) return
     e.preventDefault()
     setIsDragging(true)
@@ -81,7 +84,7 @@ export default function AvatarCropper({ image, onCrop, onCancel }: AvatarCropper
     }
   }
 
-  const handleMouseMove = (e: React.MouseEvent) => {
+  const handleMouseMove = (e: React.PointerEvent) => {
     if (!isDragging || !imageLoaded) return
 
     const container = containerRef.current
@@ -118,7 +121,7 @@ export default function AvatarCropper({ image, onCrop, onCancel }: AvatarCropper
     e.preventDefault()
 
     const delta = e.deltaY > 0 ? -0.05 : 0.05
-    const newScale = Math.max(0.5, Math.min(3, scale + delta))
+    const newScale = Math.max(minimum, Math.min(minimum * 4, scale + delta * minimum))
 
     const img = imageRef.current
     if (!img) return
@@ -245,7 +248,7 @@ export default function AvatarCropper({ image, onCrop, onCancel }: AvatarCropper
     <div className="avatar-cropper-overlay">
       <div className="avatar-cropper-modal">
         <div className="avatar-cropper-header">
-          <h3>Обрезка аватарки</h3>
+          <h3>{tr('Обрезка аватарки', 'Crop profile picture')}</h3>
           <button className="close-btn" onClick={onCancel}>
             ×
           </button>
@@ -255,10 +258,13 @@ export default function AvatarCropper({ image, onCrop, onCancel }: AvatarCropper
           <div
             className="avatar-cropper-container"
             ref={containerRef}
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUp}
-            onMouseLeave={handleMouseUp}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId)
+              handleMouseDown(e)
+            }}
+            onPointerMove={handleMouseMove}
+            onPointerUp={handleMouseUp}
+            onPointerCancel={handleMouseUp}
             onWheel={handleWheel}
           >
             {preview && imageLoaded && imageRef.current && (
@@ -277,7 +283,7 @@ export default function AvatarCropper({ image, onCrop, onCancel }: AvatarCropper
             {!imageLoaded && (
               <div className="avatar-cropper-loading">
                 <div className="loading-spinner"></div>
-                <p>Загрузка изображения...</p>
+                <p>{tr('Загрузка изображения...', 'Loading image…')}</p>
               </div>
             )}
             <div className="avatar-cropper-mask" />
@@ -285,30 +291,34 @@ export default function AvatarCropper({ image, onCrop, onCancel }: AvatarCropper
 
           <div className="avatar-cropper-controls">
             <div className="zoom-control">
-              <label>Масштаб:</label>
+              <label>{tr('Масштаб:', 'Zoom')}</label>
               <input
                 type="range"
-                min="0.5"
-                max="3"
-                step="0.05"
+                min={minimum}
+                max={4 * minimum}
+                step={minimum * 0.05}
+                aria-label={tr('Масштаб', 'Zoom')}
                 value={scale}
                 onChange={(e) => handleScaleChange(parseFloat(e.target.value))}
                 disabled={!imageLoaded}
               />
-              <span>{Math.round(scale * 100)}%</span>
+              <span>{Math.round((scale / minimum) * 100)}%</span>
             </div>
             <p className="cropper-hint">
-              Перетащите изображение для позиционирования • Колесико мыши для масштабирования
+              {tr(
+                'Перетащите фото и измените масштаб ползунком.',
+                'Drag to position the image. Use the slider to zoom.',
+              )}{' '}
             </p>
           </div>
         </div>
 
         <div className="avatar-cropper-actions">
           <button className="cancel-btn" onClick={onCancel}>
-            Отмена
+            {tr('Отмена', 'Cancel')}{' '}
           </button>
           <button className="crop-btn" onClick={cropImage} disabled={!imageLoaded}>
-            Применить
+            {tr('Применить', 'Apply')}{' '}
           </button>
         </div>
       </div>

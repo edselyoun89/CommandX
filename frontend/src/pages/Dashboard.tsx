@@ -1,3 +1,4 @@
+import { tr, locale } from '../locale'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient, useQueries } from '@tanstack/react-query'
@@ -37,11 +38,11 @@ import ServerForm from '../components/ServerForm'
 type Resource = SSH | AllocatedServer
 type Mode = 'servers' | 'metrics' | 'overview' | 'spaces' | 'activity'
 const headings = {
-  servers: 'Мои серверы',
-  metrics: 'Мониторинг',
-  overview: 'Обзор',
-  spaces: 'Файловые пространства',
-  activity: 'Журнал действий',
+  servers: tr('Мои серверы', 'My servers'),
+  metrics: tr('Мониторинг', 'Monitoring'),
+  overview: tr('Обзор', 'Overview'),
+  spaces: tr('Файловые пространства', 'File workspaces'),
+  activity: tr('Журнал действий', 'Activity log'),
 }
 type Log = { time: string; action: string; code: number; target: string }
 function Journal() {
@@ -51,8 +52,11 @@ function Journal() {
   return (
     <div className="stack">
       <Title
-        title="Журнал действий"
-        hint="Последние 100 операций в этой вкладке. Журнал очищается при выходе."
+        title={tr('Журнал действий', 'Activity log')}
+        hint={tr(
+          'Последние 100 операций в этой вкладке. Журнал очищается при выходе.',
+          'Last 100 actions in this tab. Signing out clears the log.',
+        )}
       >
         <button
           onClick={() => {
@@ -61,18 +65,18 @@ function Journal() {
           }}
           disabled={!events.length}
         >
-          Очистить
+          {tr('Очистить', 'Clear')}{' '}
         </button>
       </Title>
-      <Filter label="Поиск по действию" value={q} change={filter} />
+      <Filter label={tr('Поиск по действию', 'Search actions')} value={q} change={filter} />
       {rows.length ? (
         <div className="table scroll">
           <table>
             <thead>
               <tr>
-                <th>Время</th>
-                <th>Действие</th>
-                <th>Объект</th>
+                <th>{tr('Время', 'Time')}</th>
+                <th>{tr('Действие', 'Action')}</th>
+                <th>{tr('Объект', 'Resource')}</th>
                 <th>HTTP</th>
               </tr>
             </thead>
@@ -83,7 +87,7 @@ function Journal() {
                   <td>{event.action}</td>
                   <td>{event.target}</td>
                   <td className={event.code > 0 && event.code < 400 ? 'good' : 'bad'}>
-                    {event.code || 'Сеть'}
+                    {event.code || tr('Сеть', 'Network')}
                   </td>
                 </tr>
               ))}
@@ -91,7 +95,7 @@ function Journal() {
           </table>
         </div>
       ) : (
-        <Empty title={q ? 'Совпадений нет' : 'Пока нет событий'} />
+        <Empty title={q ? tr('Совпадений нет', 'No matches') : tr('Пока нет событий', 'No events yet')} />
       )}
     </div>
   )
@@ -151,7 +155,7 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
       cache.invalidateQueries({ queryKey: [spaces ? 'allocatedServers' : 'servers'] })
       cache.invalidateQueries({ queryKey: ['server', String(r.id)] })
       set(undefined)
-      return action === 'toggle' ? 'Статус изменён' : 'Удалено'
+      return action === 'toggle' ? tr('Статус изменён', 'Status changed') : tr('Удалено', 'Deleted')
     },
   })
   if (mode === 'activity') return <Journal />
@@ -175,26 +179,35 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
           <h1>{headings[mode]}</h1>
           <p>
             {spaces
-              ? 'Папки на компьютере с CommandX'
+              ? tr('Папки на компьютере с CommandX', 'Folders on the computer running CommandX')
               : metrics
-                ? 'Последние замеры за 30 минут. Откройте сервер для сбора новых данных.'
-                : 'Подключения по SSH · ' + all.length}
+                ? tr(
+                    'Последние замеры за 30 минут. Откройте сервер для сбора новых данных.',
+                    'Latest readings from the last 30 minutes. Open a server to collect new samples.',
+                  )
+                : tr('Подключения по SSH · ', 'SSH connections · ') + all.length}
           </p>
         </div>
         {!metrics && (
           <button className="primary" onClick={create}>
             <Plus />
-            {spaces ? 'Создать папку' : 'Создать сервер'}
+            {spaces ? tr('Создать папку', 'Create folder') : tr('Создать сервер', 'Create server')}
           </button>
         )}
       </header>
+      {(overview || mode === 'servers') && profile.data?.local_mode && (
+        <Link className="rental-link row spread" to="/cloud">
+          <span>{tr('Арендованные серверы · демо', 'Rented servers · demo')}</span>
+          <ChevronRight />
+        </Link>
+      )}
       {overview && (
         <div className="counts">
           {[
-            ['Подключения', all.length],
-            ['Доступ включён', all.filter((r) => r.is_active).length],
-            ['Доступ отключён', all.filter((r) => !r.is_active).length],
-            ['Папки', local.data?.length || 0],
+            [tr('Подключения', 'Connections'), all.length],
+            [tr('Доступ включён', 'Access enabled'), all.filter((r) => r.is_active).length],
+            [tr('Доступ отключён', 'Access disabled'), all.filter((r) => !r.is_active).length],
+            [tr('Папки', 'Folders'), local.data?.length || 0],
           ].map(([l, n]) => (
             <div key={l}>
               <p>{l}</p>
@@ -206,7 +219,11 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
       {all.length > 0 && (
         <div className="row wrap tools">
           <Filter
-            label={spaces ? 'Поиск по названию' : 'Название, хост или пользователь'}
+            label={
+              spaces
+                ? tr('Поиск по названию', 'Search by name')
+                : tr('Название, хост или пользователь', 'Name, host or user')
+            }
             value={q}
             change={(v) => {
               search(v)
@@ -215,25 +232,25 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
           />
           <select
             value={kind}
-            aria-label="Доступ"
+            aria-label={tr('Доступ', 'Access')}
             onChange={(e) => {
               filter(e.target.value)
               jump(0)
             }}
           >
-            <option value="all">Все статусы</option>
-            <option value="enabled">Доступ включён</option>
-            <option value="disabled">Отключены</option>
+            <option value="all">{tr('Все статусы', 'All statuses')}</option>
+            <option value="enabled">{tr('Доступ включён', 'Access enabled')}</option>
+            <option value="disabled">{tr('Отключены', 'Disabled')}</option>
           </select>
-          <button className="icon" title="По названию" onClick={() => sort(-order)}>
+          <button className="icon" title={tr('По названию', 'Sort by name')} onClick={() => sort(-order)}>
             <ArrowUpDown />
           </button>
-          <button className="icon" title="Изменить вид" onClick={() => view(!cards)}>
+          <button className="icon" title={tr('Изменить вид', 'Switch view')} onClick={() => view(!cards)}>
             {cards ? <Rows3 /> : <LayoutGrid />}
           </button>
           <button
             className="icon"
-            title="Обновить список"
+            title={tr('Обновить список', 'Refresh list')}
             onClick={() => {
               ;(spaces ? local : remote).refetch()
               cache.invalidateQueries({ queryKey: ['sample'] })
@@ -247,15 +264,15 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
       {rows.length ? (
         <div className={'resources ' + (cards ? 'cards' : '')}>
           <div className={'resource labels ' + (spaces ? 'allocated' : '')}>
-            <span>Название</span>
-            <span>{spaces ? 'Создано' : 'Хост'}</span>
-            <span>Доступ</span>
+            <span>{tr('Название', 'Name')}</span>
+            <span>{spaces ? tr('Создано', 'Created') : tr('Хост', 'Host')}</span>
+            <span>{tr('Доступ', 'Access')}</span>
             {!spaces && (
               <>
                 <span>CPU</span>
                 <span>RAM</span>
-                <span>Диск</span>
-                <span>Замер</span>
+                <span>{tr('Диск', 'Disk')}</span>
+                <span>{tr('Замер', 'Sample')}</span>
               </>
             )}
           </div>
@@ -274,20 +291,20 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
                   }
                 >
                   {!r.is_active
-                    ? 'Отключён'
+                    ? tr('Отключён', 'Disabled')
                     : spaces
-                      ? 'Включён'
+                      ? tr('Включён', 'Enabled')
                       : statuses[r.id] === true
-                        ? 'Доступен'
+                        ? tr('Доступен', 'Online')
                         : statuses[r.id] === false
-                          ? 'Нет связи'
-                          : 'Разрешён'}
+                          ? tr('Нет связи', 'Unreachable')
+                          : tr('Разрешён', 'Allowed')}
                 </span>
                 {!spaces && (
                   <>
                     {[m?.cpu_percent, m?.memory_percent, m?.disk_percent].map((n, j) => (
                       <div className="measurement" key={j}>
-                        <small>{['CPU', 'RAM', 'Диск'][j]}</small>
+                        <small>{['CPU', 'RAM', tr('Диск', 'Disk')][j]}</small>
                         <Meter n={n} />
                       </div>
                     ))}
@@ -295,9 +312,9 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
                       {history[i].isFetching
                         ? '…'
                         : history[i].isError
-                          ? 'Ошибка'
+                          ? tr('Ошибка', 'Error')
                           : m
-                            ? new Date(m.timestamp).toLocaleTimeString('ru-RU')
+                            ? new Date(m.timestamp).toLocaleTimeString(locale)
                             : '—'}
                     </small>
                   </>
@@ -305,7 +322,7 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
                 <div className="row controls">
                   <button
                     className="ghost icon"
-                    aria-label={'Действия · ' + r.name}
+                    aria-label={tr('Действия · ', 'Actions · ') + r.name}
                     onClick={() => {
                       op.reset()
                       set(r)
@@ -315,8 +332,8 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
                   </button>
                   <button
                     className="btn-secondary ghost icon"
-                    aria-label="Открыть"
-                    title="Открыть"
+                    aria-label={tr('Открыть', 'Open')}
+                    title={tr('Открыть', 'Open')}
                     onClick={() => go(open(r))}
                   >
                     <ChevronRight />
@@ -328,35 +345,49 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
         </div>
       ) : (
         <Empty
-          title={all.length ? 'Совпадений нет' : spaces ? 'Нет файловых пространств' : 'Пока нет серверов'}
+          title={
+            all.length
+              ? tr('Совпадений нет', 'No matches')
+              : spaces
+                ? tr('Нет файловых пространств', 'No file workspaces')
+                : tr('Пока нет серверов', 'No servers yet')
+          }
           hint={
             all.length
-              ? 'Измените запрос или фильтр.'
+              ? tr('Измените запрос или фильтр.', 'Try a different query or filter.')
               : spaces
-                ? 'Создайте локальную папку для документов и кода.'
-                : 'Добавьте адрес сервера и данные входа для работы по SSH.'
+                ? tr(
+                    'Создайте локальную папку для документов и кода.',
+                    'Create a local folder for documents and code.',
+                  )
+                : tr(
+                    'Добавьте адрес сервера и данные входа для работы по SSH.',
+                    'Enter a host address and credentials to connect via SSH.',
+                  )
           }
         >
           {!all.length && (
-            <button onClick={create}>{spaces ? 'Создать папку' : 'Добавить подключение'}</button>
+            <button onClick={create}>
+              {spaces ? tr('Создать папку', 'Create folder') : tr('Добавить подключение', 'Add connection')}
+            </button>
           )}
         </Empty>
       )}
       {last > 0 && (
         <div className="actions">
           <button disabled={!num} onClick={() => jump(num - 1)}>
-            Назад
+            {tr('Назад', 'Back')}{' '}
           </button>
           {num + 1} / {last + 1}
           <button disabled={num === last} onClick={() => jump(num + 1)}>
-            Далее
+            {tr('Далее', 'Next')}{' '}
           </button>
         </div>
       )}
       {mode === 'servers' && !!local.data?.length && (
         <div className="stack spaces-below">
           <Link to="/spaces">
-            <h2>Файловые пространства</h2>
+            <h2>{tr('Файловые пространства', 'File workspaces')}</h2>
           </Link>
           {local.data.map((s) => (
             <div key={s.id} className="server-card allocated row spread">
@@ -365,7 +396,7 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
                 {s.name}
               </span>
               <button className="btn-secondary" onClick={() => go('/spaces/' + s.id)}>
-                Открыть
+                {tr('Открыть', 'Open')}{' '}
               </button>
             </div>
           ))}
@@ -381,11 +412,11 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
                   onClick={() => op.mutate({ r: chosen, action: 'test' })}
                 >
                   <Plug />
-                  Проверить подключение
+                  {tr('Проверить подключение', 'Test connection')}{' '}
                 </button>
                 <button onClick={() => go('/servers/' + chosen.id + '?tab=monitoring')}>
                   <Activity />
-                  Мониторинг
+                  {tr('Мониторинг', 'Monitoring')}{' '}
                 </button>
                 <button
                   onClick={() => {
@@ -394,13 +425,14 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
                   }}
                 >
                   <Pencil />
-                  Редактировать
+                  {tr('Редактировать', 'Edit')}{' '}
                 </button>
               </>
             )}
             <button disabled={op.isPending} onClick={() => op.mutate({ r: chosen, action: 'toggle' })}>
               <Power />
-              {chosen.is_active ? 'Отключить' : 'Включить'} доступ из панели
+              {chosen.is_active ? tr('Отключить', 'Disable') : tr('Включить', 'Enable')}{' '}
+              {tr('доступ из панели', 'panel access')}{' '}
             </button>
             <button
               disabled={op.isPending}
@@ -408,13 +440,16 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
               onClick={() =>
                 confirm(
                   spaces
-                    ? 'Удалить папку и всё её содержимое без восстановления?'
-                    : 'Удалить подключение и его историю?',
+                    ? tr(
+                        'Удалить папку и всё её содержимое без восстановления?',
+                        'Permanently delete the folder and everything in it?',
+                      )
+                    : tr('Удалить подключение и его историю?', 'Delete this connection and its history?'),
                 ) && op.mutate({ r: chosen, action: 'remove' })
               }
             >
               <Trash2 />
-              Удалить
+              {tr('Удалить', 'Delete')}{' '}
             </button>
             {op.isSuccess && <p>{op.data}</p>}
             {op.isError && <Failure text={errorText(op.error)} />}

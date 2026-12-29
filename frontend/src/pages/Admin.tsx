@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { adminApi, type AdminUser } from '../api/admin'
@@ -16,25 +17,34 @@ export default function Admin() {
     },
   })
   if (isLoading || list.isLoading) return <Loading />
-  if (!p?.is_staff) return <Failure text="Раздел доступен администраторам" />
+  if (!p?.is_staff) return <Failure text={tr('Раздел доступен администраторам', 'Administrators only')} />
   if (!list.data) return <Failure retry={list.refetch} />
   const u = selected,
     users = list.data.filter((x) => (x.username + ' ' + x.email).toLowerCase().includes(q.toLowerCase()))
   return (
     <div className="stack">
-      <Title title="Администрирование" hint={'Пользователи · ' + users.length}>
-        <Filter label="Имя или почта" value={q} change={search} />
+      <Title
+        title={tr('Администрирование', 'Administration')}
+        hint={tr('Пользователи · ', 'Users · ') + users.length}
+      >
+        <Filter label={tr('Имя или почта', 'Name or email')} value={q} change={search} />
       </Title>
       {task.isSuccess && (
         <span role="status" className="good">
-          Изменения сохранены
+          {tr('Изменения сохранены', 'Changes saved')}{' '}
         </span>
       )}
       <div className="table scroll">
         <table>
           <thead>
             <tr>
-              {['Пользователь', 'Статус', 'Тариф', 'Баланс', ''].map((x) => (
+              {[
+                tr('Пользователь', 'User'),
+                tr('Статус', 'Status'),
+                tr('Тариф', 'Plan'),
+                tr('Баланс', 'Balance'),
+                '',
+              ].map((x) => (
                 <th key={x}>{x}</th>
               ))}
             </tr>
@@ -44,10 +54,10 @@ export default function Admin() {
               <tr key={x.id}>
                 <td>
                   {x.username}
-                  {x.is_staff ? ' · Администратор' : ''}
+                  {x.is_staff ? tr(' · Администратор', ' · Admin') : ''}
                   <p>{x.email}</p>
                 </td>
-                <td>{x.is_active ? 'Активен' : 'Заблокирован'}</td>
+                <td>{x.is_active ? tr('Активен', 'Active') : tr('Заблокирован', 'Blocked')}</td>
                 <td>{x.subscription_type.toUpperCase()}</td>
                 <td>{x.balance} ₽</td>
                 <td>
@@ -57,7 +67,7 @@ export default function Admin() {
                       task.reset()
                     }}
                   >
-                    Управление
+                    {tr('Управление', 'Manage')}{' '}
                   </button>
                 </td>
               </tr>
@@ -67,27 +77,36 @@ export default function Admin() {
       </div>
       {u && (
         <Modal title={u.username} close={() => set(null)}>
-          <p>Регистрация · {date(u.date_joined)}</p>
+          <p>
+            {tr('Регистрация ·', 'Joined ·')} {date(u.date_joined)}
+          </p>
           <form
             className="stack"
             onSubmit={(e) => {
               e.preventDefault()
               const f = new FormData(e.currentTarget)
               const fn = f.get('mode') === 'add' ? adminApi.addBalance : adminApi.updateBalance
-              if (confirm('Изменить баланс пользователя ' + u.username + '?'))
+              if (confirm(tr('Изменить баланс пользователя ', 'Update user balance ') + u.username + '?'))
                 task.mutate(() => fn(u.id, Number(f.get('amount'))))
             }}
           >
             <label>
-              Баланс · {u.balance} ₽
+              {tr('Баланс ·', 'Balance ·')} {u.balance} ₽
               <select name="mode">
-                <option value="add">Добавить</option>
-                <option value="set">Установить</option>
+                <option value="add">{tr('Добавить', 'Add')}</option>
+                <option value="set">{tr('Установить', 'Install')}</option>
               </select>
             </label>
             <div className="row">
-              <input aria-label="Сумма" name="amount" type="number" step=".01" min="0" required />
-              <button disabled={task.isPending}>Применить</button>
+              <input
+                aria-label={tr('Сумма', 'Amount')}
+                name="amount"
+                type="number"
+                step=".01"
+                min="0"
+                required
+              />
+              <button disabled={task.isPending}>{tr('Применить', 'Apply')}</button>
             </div>
           </form>
           <form
@@ -95,7 +114,9 @@ export default function Admin() {
             onSubmit={(e) => {
               e.preventDefault()
               const f = new FormData(e.currentTarget)
-              if (confirm('Изменить подписку пользователя ' + u.username + '?'))
+              if (
+                confirm(tr('Изменить подписку пользователя ', 'Change user subscription ') + u.username + '?')
+              )
                 task.mutate(() =>
                   adminApi.grantSubscription(
                     u.id,
@@ -107,40 +128,43 @@ export default function Admin() {
           >
             <div className="grid">
               <label>
-                Тариф
+                {tr('Тариф', 'Plan')}{' '}
                 <select name="plan">
                   <option value="pro">PRO</option>
                   <option value="plus">PLUS</option>
-                  <option value="none">Снять подписку</option>
+                  <option value="none">{tr('Снять подписку', 'Remove subscription')}</option>
                 </select>
               </label>
               <label>
-                Дней
+                {tr('Дней', 'Days')}{' '}
                 <input type="number" name="days" min="1" max="3650" defaultValue="30" required />
               </label>
             </div>
-            <button disabled={task.isPending}>Обновить подписку</button>
+            <button disabled={task.isPending}>{tr('Обновить подписку', 'Update subscription')}</button>
           </form>
           {!u.is_staff && (
             <div className="row wrap">
               <button
                 disabled={task.isPending}
                 onClick={() =>
-                  confirm('Изменить доступ ' + u.username + '?') &&
+                  confirm(tr('Изменить доступ ', 'Manage access ') + u.username + '?') &&
                   task.mutate(() => adminApi.toggleUserStatus(u.id))
                 }
               >
-                {u.is_active ? 'Заблокировать' : 'Разблокировать'}
+                {u.is_active ? tr('Заблокировать', 'Block') : tr('Разблокировать', 'Unblock')}
               </button>
               <button
                 disabled={task.isPending}
                 className="danger"
                 onClick={() =>
-                  confirm('Удалить аккаунт ' + u.username + ' и его подключения без восстановления?') &&
-                  task.mutate(() => adminApi.deleteUser(u.id))
+                  confirm(
+                    tr('Удалить аккаунт ', 'Delete account ') +
+                      u.username +
+                      tr(' и его подключения без восстановления?', ' and all its connections permanently?'),
+                  ) && task.mutate(() => adminApi.deleteUser(u.id))
                 }
               >
-                Удалить
+                {tr('Удалить', 'Delete')}{' '}
               </button>
             </div>
           )}

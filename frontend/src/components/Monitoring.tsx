@@ -1,12 +1,13 @@
+import { tr, locale } from '../locale'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts'
 import { serversApi } from '../api/servers'
 import { Loading, Failure, Empty, errorText } from '../ui'
 const fields = [
-  ['cpu_percent', 'Процессор', '--accent'],
-  ['memory_percent', 'Оперативная память', '--blue'],
-  ['disk_percent', 'Диск', '--green'],
+  ['cpu_percent', tr('Процессор', 'CPU'), '--accent'],
+  ['memory_percent', tr('Оперативная память', 'Memory'), '--blue'],
+  ['disk_percent', tr('Диск', 'Disk'), '--green'],
 ] as const
 export default function Monitoring({ serverId: id }: { serverId: number }) {
   const [hours, set] = useState(1),
@@ -24,7 +25,7 @@ export default function Monitoring({ serverId: id }: { serverId: number }) {
   })
   const points = (history.data || []).map((sample) => ({
     ...sample,
-    time: new Date(sample.timestamp).toLocaleTimeString('ru-RU', {
+    time: new Date(sample.timestamp).toLocaleTimeString(locale, {
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',
@@ -33,15 +34,19 @@ export default function Monitoring({ serverId: id }: { serverId: number }) {
   return (
     <div className="stack">
       <div className="row spread wrap">
-        <h2>Нагрузка</h2>
+        <h2>{tr('Нагрузка', 'Utilization')}</h2>
         <div className="row wrap">
           <button aria-pressed={live} onClick={() => toggle(!live)}>
-            {live ? 'Приостановить' : 'Возобновить'}
+            {live ? tr('Приостановить', 'Pause') : tr('Возобновить', 'Resume')}
           </button>
-          <select value={hours} onChange={(e) => set(Number(e.target.value))} aria-label="Интервал">
+          <select
+            value={hours}
+            onChange={(e) => set(Number(e.target.value))}
+            aria-label={tr('Интервал', 'Time range')}
+          >
             {[0.5, 1, 3, 6, 12, 24].map((h) => (
               <option value={h} key={h}>
-                {h === 0.5 ? '30 мин' : h + ' ч'}
+                {h === 0.5 ? tr('30 мин', '30 min') : h + tr(' ч', ' h')}
               </option>
             ))}
           </select>
@@ -66,7 +71,13 @@ export default function Monitoring({ serverId: id }: { serverId: number }) {
       ) : history.isLoading ? (
         <Loading />
       ) : !points.length ? (
-        <Empty title="История пока пуста" hint="График появится после первых замеров." />
+        <Empty
+          title={tr('История пока пуста', 'No history yet')}
+          hint={tr(
+            'График появится после первых замеров.',
+            'The chart will appear after the first readings.',
+          )}
+        />
       ) : (
         <div className="box chart">
           <ResponsiveContainer width="100%" height={280}>
@@ -93,8 +104,11 @@ export default function Monitoring({ serverId: id }: { serverId: number }) {
       )}
       <p>
         {live
-          ? 'Текущая нагрузка обновляется каждые 5 секунд, график — каждые 30 секунд.'
-          : 'Автообновление остановлено.'}
+          ? tr(
+              'Текущая нагрузка обновляется каждые 5 секунд, график — каждые 30 секунд.',
+              'Usage refreshes every 5 seconds and the chart every 30 seconds.',
+            )
+          : tr('Автообновление остановлено.', 'Auto-refresh paused.')}
       </p>
     </div>
   )

@@ -1,10 +1,14 @@
+import { tr } from '../locale'
 const seq = (n: number) => Array.from({ length: n }, (_, i) => i)
 export default function Rack() {
   return (
     <svg
       className="rack"
       viewBox="0 0 640 465"
-      aria-label="Техническая иллюстрация трёх серверов CommandX"
+      aria-label={tr(
+        'Техническая иллюстрация трёх серверов CommandX',
+        'Technical drawing of three CommandX servers',
+      )}
       role="img"
     >
       <defs>
@@ -37,7 +41,12 @@ export default function Rack() {
       </g>
       <path d="M88 276L274 183L570 311L384 404Z" fill="url(#hatch)" />
       {[2, 1, 0].map((k) => (
-        <g key={k} transform={'translate(91 ' + (117 + k * 79) + ')'} strokeLinejoin="round">
+        <g
+          className={'unit unit-' + k}
+          key={k}
+          transform={'translate(91 ' + (117 + k * 79) + ')'}
+          strokeLinejoin="round"
+        >
           <g transform="matrix(1 .435 1 -.5 0 0)">
             <rect width="294" height="186" fill="#303337" stroke="#91959a" strokeWidth="1.1" />
             <path d="M4 10H289V176H4Z M18 14V172 M275 14V172" fill="none" stroke="#181a1d" />
@@ -91,7 +100,12 @@ export default function Rack() {
                 <rect width="20" height="34" fill="#393c40" stroke="#090b0c" />
                 <rect x="2" y="2" width="16" height="22" fill="url(#vents)" />
                 <rect x="2" y="25" width="16" height="7" fill="#111316" />
-                <path d="M4 28h6" stroke={i < k + 2 ? '#ff9048' : '#737678'} strokeWidth="2.4" />
+                <path
+                  className={i < k + 2 ? 'led led-' + i : undefined}
+                  d="M4 28h6"
+                  stroke={i < k + 2 ? '#ff9048' : '#737678'}
+                  strokeWidth="2.4"
+                />
               </g>
             ))}
             <rect x="205" y="11" width="35" height="30" fill="url(#vents)" />

@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -45,10 +46,10 @@ function parse(out: string, path: string) {
   )
 }
 function check<T extends { success: boolean; message: string }>(result: T) {
-  if (!result.success) throw new Error(result.message || 'Операция недоступна')
+  if (!result.success) throw new Error(result.message || tr('Операция недоступна', 'Operation unavailable'))
   return result
 }
-type Task = 'Файл' | 'Папка' | 'Переименовать'
+type Task = 'Файл' | 'Папка' | 'Переименовать' | 'File' | 'Folder' | 'Rename'
 export default function Files({
   serverId: id,
   serverType,
@@ -94,7 +95,8 @@ export default function Files({
           mode: '',
         }))
       const res = await api.listDirectory(id, path)
-      if (res.code !== 0) throw new Error(res.stderr || 'Нет доступа к каталогу')
+      if (res.code !== 0)
+        throw new Error(res.stderr || tr('Нет доступа к каталогу', 'Cannot access this folder'))
       return parse(res.stdout, path)
     },
   })
@@ -114,7 +116,8 @@ export default function Files({
   }
   function close() {
     if (busy) return
-    if (dirty && !confirm('Закрыть файл без сохранения изменений?')) return
+    if (dirty && !confirm(tr('Закрыть файл без сохранения изменений?', 'Close without saving changes?')))
+      return
     edit(undefined)
     choose(undefined)
     open(undefined)
@@ -146,7 +149,8 @@ export default function Files({
     }
     run(async () => {
       const value = check(await api.readFile(id, f.path)).content || ''
-      if (value.includes('\0')) throw new Error('Для просмотра доступны только текстовые файлы')
+      if (value.includes('\0'))
+        throw new Error(tr('Для просмотра доступны только текстовые файлы', 'Only text files can be opened'))
       edit({ path: f.path, text: value })
       write(value)
     }, false)
@@ -155,34 +159,46 @@ export default function Files({
     e.preventDefault()
     const name = String(new FormData(e.currentTarget).get('name')).trim()
     if (!name || name === '.' || name === '..' || /[/\\\x00-\x1f]/.test(name)) {
-      fail('Укажите имя без разделителей пути')
+      fail(tr('Укажите имя без разделителей пути', 'Enter a name without path separators'))
       return
     }
     const target =
-      (task === 'Переименовать' && item ? item.path.slice(0, item.path.lastIndexOf('/')) : path) + '/' + name
+      (task === tr('Переименовать', 'Rename') && item
+        ? item.path.slice(0, item.path.lastIndexOf('/'))
+        : path) +
+      '/' +
+      name
     if (all.some((f) => f.path === target)) {
-      fail('Такое имя уже существует')
+      fail(tr('Такое имя уже существует', 'This name is already in use'))
       return
     }
     run(async () => {
       check(
-        await (task === 'Папка'
+        await (task === tr('Папка', 'Folder')
           ? api.createDirectory(id, target)
-          : task === 'Переименовать' && item
+          : task === tr('Переименовать', 'Rename') && item
             ? api.renameFile(id, item.path, target)
             : api.createFile(id, target)),
       )
-      say('Готово · ' + name)
+      say(tr('Готово · ', 'Done · ') + name)
     })
   }
   function remove(paths: string[]) {
-    if (!confirm('Удалить без восстановления, включая содержимое папок?\n' + paths.join('\n'))) return
+    if (
+      !confirm(
+        tr(
+          'Удалить без восстановления, включая содержимое папок?\n',
+          'Permanently delete these items and all folder contents?\n',
+        ) + paths.join('\n'),
+      )
+    )
+      return
     run(async () => {
       for (const p of paths) {
         check(await api.deleteFile(id, p))
         select((old) => old.filter((v) => v !== p))
       }
-      say('Удалено объектов · ' + paths.length)
+      say(tr('Удалено объектов · ', 'Items deleted · ') + paths.length)
     })
   }
   function upload(files: File[]) {
@@ -190,12 +206,12 @@ export default function Files({
     if (!files.length || deep || list.isError || list.isFetching) return
     const names = new Set(all.map((f) => f.name))
     for (const f of files) {
-      if (names.has(f.name) && !confirm('Заменить ' + f.name + '?')) return
+      if (names.has(f.name) && !confirm(tr('Заменить ', 'Replace ') + f.name + '?')) return
       names.add(f.name)
     }
     run(async () => {
       for (const f of files) check(await api.uploadFile(id, f, path + '/' + f.name))
-      say('Загружено файлов · ' + files.length)
+      say(tr('Загружено файлов · ', 'Files uploaded · ') + files.length)
     })
   }
   function execute(f: Item) {
@@ -204,8 +220,14 @@ export default function Files({
       serverType !== 'ssh' ||
       !confirm(
         pid
-          ? 'Остановить процесс ' + pid + '? Проверьте PID перед остановкой.'
-          : 'Запустить на сервере ' + f.name + '? Вывод будет записан в ' + f.name + '.log.',
+          ? tr('Остановить процесс ', 'Stop process ') +
+              pid +
+              tr('? Проверьте PID перед остановкой.', '? Check the PID before stopping.')
+          : tr('Запустить на сервере ', 'Run on server ') +
+              f.name +
+              tr('? Вывод будет записан в ', '? Output will be written to ') +
+              f.name +
+              '.log.',
       )
     )
       return
@@ -226,11 +248,13 @@ export default function Files({
         '.log 2>&1 < /dev/null & echo $!; }'
     run(async () => {
       const res = await serversApi.exec(id, command)
-      if (!res.success) throw new Error(res.error || res.stderr || 'Команда завершилась с ошибкой')
+      if (!res.success)
+        throw new Error(res.error || res.stderr || tr('Команда завершилась с ошибкой', 'Command failed'))
       const next = pid ? 0 : Number(res.stdout.trim())
-      if (!pid && (!Number.isSafeInteger(next) || next < 2)) throw new Error('Не получен номер процесса')
+      if (!pid && (!Number.isSafeInteger(next) || next < 2))
+        throw new Error(tr('Не получен номер процесса', 'No process ID returned'))
       save({ ...running, [f.path]: next })
-      say(pid ? 'Сигнал отправлен' : 'Запущен процесс · ' + next)
+      say(pid ? tr('Сигнал отправлен', 'Signal sent') : tr('Запущен процесс · ', 'Process started · ') + next)
     })
   }
   const alert = error && <Failure text={error} />
@@ -268,17 +292,17 @@ export default function Files({
           <CopyText text={path} />
         </div>
         <div className="row wrap file-buttons">
-          <button disabled={blocked} onClick={() => open('Файл')}>
+          <button disabled={blocked} onClick={() => open(tr('Файл', 'File'))}>
             <FilePlus />
-            Файл
+            {tr('Файл', 'File')}{' '}
           </button>
-          <button disabled={blocked} onClick={() => open('Папка')}>
+          <button disabled={blocked} onClick={() => open(tr('Папка', 'Folder'))}>
             <FolderPlus />
-            Папка
+            {tr('Папка', 'Folder')}{' '}
           </button>
           <label className="btn file-pick primary">
             <Upload />
-            Загрузить
+            {tr('Загрузить', 'Upload')}{' '}
             <input
               type="file"
               multiple
@@ -301,12 +325,12 @@ export default function Files({
           }
         }}
       >
-        <Filter label="Имя файла" value={filter} change={change} />
-        <button disabled={!filter.trim() || busy}>Искать во вложенных</button>
+        <Filter label={tr('Имя файла', 'File name')} value={filter} change={change} />
+        <button disabled={!filter.trim() || busy}>{tr('Искать во вложенных', 'Include subfolders')}</button>
         <button
           type="button"
           className="icon"
-          aria-label="Обновить"
+          aria-label={tr('Обновить', 'Refresh')}
           disabled={busy}
           onClick={() => list.refetch()}
         >
@@ -315,28 +339,28 @@ export default function Files({
         {!!selected.length && (
           <button type="button" className="danger" disabled={busy} onClick={() => remove(selected)}>
             <Trash2 />
-            Удалить · {selected.length}
+            {tr('Удалить ·', 'Delete ·')} {selected.length}
           </button>
         )}
       </form>
       {deep && (
         <div className="row">
-          <p>До 100 совпадений во вложенных папках</p>
+          <p>{tr('До 100 совпадений во вложенных папках', 'Up to 100 matches in subfolders')}</p>
           <button disabled={busy} onClick={() => change('')}>
-            Сбросить
+            {tr('Сбросить', 'Reset')}{' '}
           </button>
         </div>
       )}
       {!task && !file && !item && alert}
-      {busy ? <p role="status">Выполняется…</p> : status && <p role="status">{status}</p>}
+      {busy ? <p role="status">{tr('Выполняется…', 'Running…')}</p> : status && <p role="status">{status}</p>}
       {list.isLoading ? (
         <Loading />
       ) : list.isError ? (
         <Failure text={errorText(list.error)} retry={list.refetch} />
       ) : !rows.length ? (
         <Empty
-          title={filter ? 'Совпадений нет' : 'В папке пусто'}
-          hint="Перетащите файлы сюда или выберите «Загрузить»."
+          title={filter ? tr('Совпадений нет', 'No matches') : tr('В папке пусто', 'This folder is empty')}
+          hint={tr('Перетащите файлы сюда или выберите «Загрузить».', 'Drop files here or choose Upload.')}
         />
       ) : (
         <div className="table scroll">
@@ -346,15 +370,15 @@ export default function Files({
                 <th>
                   <input
                     type="checkbox"
-                    aria-label="Выбрать все"
+                    aria-label={tr('Выбрать все', 'Select all')}
                     checked={rows.every((f) => selected.includes(f.path))}
                     onChange={(e) => select(e.target.checked ? rows.map((f) => f.path) : [])}
                   />
                 </th>
-                <th>Название</th>
-                <th>Размер</th>
-                <th>Изменён</th>
-                <th>Права</th>
+                <th>{tr('Название', 'Name')}</th>
+                <th>{tr('Размер', 'Size')}</th>
+                <th>{tr('Изменён', 'Modified')}</th>
+                <th>{tr('Права', 'Permissions')}</th>
                 <th />
               </tr>
             </thead>
@@ -369,7 +393,7 @@ export default function Files({
                 >
                   <td>
                     <input
-                      aria-label={'Выбрать ' + f.name}
+                      aria-label={tr('Выбрать ', 'Select ') + f.name}
                       type="checkbox"
                       checked={selected.includes(f.path)}
                       onChange={(e) =>
@@ -385,13 +409,13 @@ export default function Files({
                       {deep ? f.path : f.name}
                     </button>
                   </td>
-                  <td>{f.dir || !f.size ? '—' : f.size + (/^\d+$/.test(f.size) ? ' Б' : '')}</td>
+                  <td>{f.dir || !f.size ? '—' : f.size + (/^\d+$/.test(f.size) ? tr(' Б', ' B') : '')}</td>
                   <td>{f.stamp || '—'}</td>
                   <td className="mono">{f.mode || '—'}</td>
                   <td>
                     <button
                       className="icon ghost"
-                      aria-label={'Действия · ' + f.name}
+                      aria-label={tr('Действия · ', 'Actions · ') + f.name}
                       disabled={busy}
                       onClick={() => {
                         fail('')
@@ -408,18 +432,23 @@ export default function Files({
         </div>
       )}
       {!deep && (
-        <small>Перетащите файлы для загрузки. Дополнительные действия доступны по правой кнопке мыши.</small>
+        <small>
+          {tr(
+            'Перетащите файлы для загрузки. Дополнительные действия доступны по правой кнопке мыши.',
+            'Drop files to upload them. Right-click for more actions.',
+          )}
+        </small>
       )}
       {task ? (
         <Modal title={task} close={close}>
           <form className="stack" onSubmit={create}>
             <label>
-              Имя
+              {tr('Имя', 'Name')}{' '}
               <input name="name" autoFocus required maxLength={255} defaultValue={item?.name} />
             </label>
             {alert}
             <button className="primary" disabled={busy}>
-              {task === 'Переименовать' ? task : 'Создать'}
+              {task === tr('Переименовать', 'Rename') ? task : tr('Создать', 'Create')}
             </button>
           </form>
         </Modal>
@@ -431,9 +460,9 @@ export default function Files({
           </div>
           {alert}
           {!deep && (
-            <button disabled={busy} onClick={() => open('Переименовать')}>
+            <button disabled={busy} onClick={() => open(tr('Переименовать', 'Rename'))}>
               <Pencil />
-              Переименовать
+              {tr('Переименовать', 'Rename')}{' '}
             </button>
           )}
           {!deep && serverType === 'ssh' && !item.dir && /\.(py|sh|js)$/i.test(item.name) && (
@@ -441,19 +470,19 @@ export default function Files({
               {running[item.path] ? (
                 <>
                   <Square />
-                  Остановить · {running[item.path]}
+                  {tr('Остановить ·', 'Stop ·')} {running[item.path]}
                 </>
               ) : (
                 <>
                   <Play />
-                  Запустить
+                  {tr('Запустить', 'Run')}{' '}
                 </>
               )}
             </button>
           )}
           <button className="danger" disabled={busy} onClick={() => remove([item.path])}>
             <Trash2 />
-            Удалить
+            {tr('Удалить', 'Delete')}{' '}
           </button>
         </Modal>
       ) : null}
@@ -463,7 +492,10 @@ export default function Files({
           {alert}
           <div className="row spread wrap">
             <small>
-              {dirty ? 'Есть несохранённые изменения' : 'Без изменений'} · {text.split('\n').length} стр.
+              {dirty
+                ? tr('Есть несохранённые изменения', 'Unsaved changes')
+                : tr('Без изменений', 'No changes')}{' '}
+              · {text.split('\n').length} {tr('стр.', 'lines')}{' '}
             </small>
             <button
               className="primary"
@@ -472,11 +504,11 @@ export default function Files({
                 run(async () => {
                   check(await api.writeFile(id, file.path, text))
                   edit(undefined)
-                  say('Файл сохранён')
+                  say(tr('Файл сохранён', 'File saved'))
                 })
               }
             >
-              Сохранить
+              {tr('Сохранить', 'Save')}{' '}
             </button>
           </div>
         </Modal>

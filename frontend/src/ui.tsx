@@ -1,3 +1,4 @@
+import { tr, locale, english } from './locale'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Moon, Sun, X, Search, Check, Copy, FolderOpen, AlertCircle } from 'lucide-react'
@@ -19,20 +20,27 @@ export const useSpaces = (enabled = true) =>
     enabled,
   })
 export const date = (v: string | null | undefined) =>
-  v ? new Date(v).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' }) : '—'
+  v ? new Date(v).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }) : '—'
 export const errorText = (e: unknown) => {
   if (axios.isAxiosError(e)) {
     const body = e.response?.data
-    if (e.response?.status === 429) return 'Слишком много попыток. Подождите перед повтором.'
+    if (e.response?.status === 429)
+      return tr(
+        'Слишком много попыток. Подождите перед повтором.',
+        'Too many attempts. Wait before trying again.',
+      )
     if (body && typeof body === 'object')
       return body.detail || body.error || body.message || Object.values(body).flat().join(' ')
-    return 'Не удалось получить ответ сервера. Проверьте соединение.'
+    return tr(
+      'Не удалось получить ответ сервера. Проверьте соединение.',
+      'No response from server. Check your connection.',
+    )
   }
-  return e instanceof Error ? e.message : 'Не удалось выполнить операцию'
+  return e instanceof Error ? e.message : tr('Не удалось выполнить операцию', 'Operation failed')
 }
 export function Brand() {
   return (
-    <Link className="brand" to="/" aria-label="CommandX · Главная">
+    <Link className="brand" to="/" aria-label={tr('CommandX · Главная', 'CommandX · Home')}>
       <svg width="35" height="28" viewBox="0 0 38 28" fill="currentColor" aria-hidden="true">
         <path d="M0 1h8l10 13L8 27H0l10-13zM13 1h8l4 5L29 1h8L27 14l10 13h-8L13 6z" />
         <path d="M13 27l7-9 4 5-3 4z" />
@@ -41,13 +49,28 @@ export function Brand() {
     </Link>
   )
 }
+export function Language() {
+  return (
+    <button
+      type="button"
+      className="lang ghost"
+      aria-label={english ? 'Переключить на русский' : 'Switch to English'}
+      onClick={() => {
+        localStorage.setItem('cx-lang', english ? 'ru' : 'en')
+        window.location.reload()
+      }}
+    >
+      {english ? 'RU' : 'EN'}
+    </button>
+  )
+}
 export function Theme() {
   const [light, set] = useState(document.documentElement.dataset.theme === 'light')
   return (
     <button
       className="icon ghost"
-      title={light ? 'Тёмная тема' : 'Светлая тема'}
-      aria-label={light ? 'Тёмная тема' : 'Светлая тема'}
+      title={light ? tr('Тёмная тема', 'Dark mode') : tr('Светлая тема', 'Light mode')}
+      aria-label={light ? tr('Тёмная тема', 'Dark mode') : tr('Светлая тема', 'Light mode')}
       onClick={() => {
         const val = light ? 'dark' : 'light'
         document.documentElement.dataset.theme = val
@@ -95,7 +118,7 @@ export function Modal({
       <div className="modal-body">
         <header className="row spread">
           <h2>{title}</h2>
-          <button className="icon ghost" aria-label="Закрыть" onClick={close}>
+          <button className="icon ghost" aria-label={tr('Закрыть', 'Close')} onClick={close}>
             <X />
           </button>
         </header>
@@ -116,7 +139,7 @@ export function Empty({ title, hint, children }: { title: string; hint?: string;
 }
 export function Failure({
   retry,
-  text = 'Не удалось загрузить данные',
+  text = tr('Не удалось загрузить данные', 'Could not load data'),
 }: {
   retry?: () => void
   text?: string
@@ -125,13 +148,13 @@ export function Failure({
     <div role="alert" className="row wrap">
       <AlertCircle />
       {text}
-      {retry && <button onClick={retry}>Повторить</button>}
+      {retry && <button onClick={retry}>{tr('Повторить', 'Retry')}</button>}
     </div>
   )
 }
 export function Loading() {
   return (
-    <div className="skeleton" role="status" aria-label="Загрузка">
+    <div className="skeleton" role="status" aria-label={tr('Загрузка', 'Loading')}>
       <i />
       <i />
       <i />
@@ -141,7 +164,7 @@ export function Loading() {
 export function Filter({
   value,
   change,
-  label = 'Поиск',
+  label = tr('Поиск', 'Search'),
 }: {
   value: string
   change: (s: string) => void
@@ -166,8 +189,8 @@ export function CopyText({ text }: { text: string }) {
     <button
       type="button"
       className="icon ghost"
-      aria-label="Скопировать"
-      title="Скопировать"
+      aria-label={tr('Скопировать', 'Copy')}
+      title={tr('Скопировать', 'Copy')}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text)
@@ -195,7 +218,7 @@ export function Title({ title, hint, children }: { title: string; hint?: string;
 }
 export function Meter({ n }: { n: number | null | undefined }) {
   return n == null ? (
-    <span className="muted" title="Нет данных">
+    <span className="muted" title={tr('Нет данных', 'No data')}>
       —
     </span>
   ) : (

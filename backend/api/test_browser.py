@@ -41,20 +41,33 @@ class BrowserSmoke(LiveServerTestCase):
                     else route.abort()
                 ),
             )
+
             def inspect_layout(route):
                 page.goto(self.live_server_url + route)
                 page.locator('h1, [role=alert]').first.wait_for()
                 page.evaluate('document.fonts.ready')
                 page.wait_for_timeout(160)
                 for w, h in [
+                    (320, 680),
+                    (360, 800),
+                    (390, 844),
+                    (430, 932),
+                    (768, 1024),
                     (1024, 768),
-                    (1366, 768), (1440, 900), (1920, 1080), (2560, 1440)
+                    (1366, 768),
+                    (1440, 900),
+                    (1920, 1080),
+                    (2560, 1440),
                 ]:
                     page.set_viewport_size({'width': w, 'height': h})
                     if page.evaluate('document.documentElement.scrollWidth > innerWidth + 2'):
                         errors.append(f'overflow: {route} {w}')
-                    if os.getenv('CAPTURE_UI') and w == 1440:
-                        name = route.replace('/', '-') or 'home'
+                    if (
+                        os.getenv('CAPTURE_UI')
+                        and w in (390, 1440)
+                        and route in ('/', '/cloud/new', '/cloud/2', '/subscriptions', '/profile')
+                    ):
+                        name = route.replace('/', '-') + '-' + page.locator('html').get_attribute('lang')
                         folder = Path(__file__).resolve().parents[2] / 'logs'
                         folder.mkdir(exist_ok=True)
                         page.screenshot(path=folder / f'ui{name}-{w}.png')
@@ -114,18 +127,85 @@ class BrowserSmoke(LiveServerTestCase):
                 page.get_by_text('Добавьте проверенный ключ сервера', exact=False).first.wait_for()
                 page.goto(self.live_server_url + '/spaces/1')
                 page.get_by_text('README.txt', exact=True).first.wait_for()
+                page.goto(self.live_server_url + '/cloud/new')
+                page.fill('[name=hostname]', 'bot-01')
+                page.locator('.size-choice').first.click()
+                page.click('.build-grid button[type=submit]')
+                page.get_by_role('button', name='Подтвердить').click()
+                page.wait_for_url('**/cloud/2')
+                page.fill('.console-input-form input', 'pwd')
+                page.press('.console-input-form input', 'Enter')
+                page.locator('.console-output .entry').wait_for()
+                self.assertIn('/', page.locator('.console-output').inner_text())
+                page.get_by_role('button', name='Остановить', exact=True).click()
+                page.get_by_role('button', name='Подтвердить').click()
+                page.get_by_role('button', name='Запустить', exact=True).click()
+                page.get_by_role('button', name='Подтвердить').click()
+                page.locator('.console-input-form').wait_for()
+                page.goto(self.live_server_url + '/subscriptions')
+                page.get_by_role('button', name='Выбрать PRO').click()
+                page.get_by_role('button', name='Подтвердить').click()
+                page.get_by_role('button', name='Продлить PRO').wait_for()
+                page.goto(self.live_server_url + '/deposit')
+                page.locator('main button.primary').click()
+                page.get_by_role('button', name='Подтвердить').click()
+                page.locator('.ledger').get_by_text('Пополнение', exact=True).wait_for()
                 page.goto(self.live_server_url + '/security')
                 page.get_by_role('button', name='Настроить').first.click()
                 page.fill('input[type=password]', 'Px!7198Snow')
                 page.click('button[type=submit]')
                 page.locator('.security-page code').wait_for()
                 self.assertTrue(page.locator('.security-page img').evaluate('el => el.naturalWidth > 0'))
-                for route in [
-                    '/security', '/', '/profile', '/servers', '/servers/create',
-                    '/subscriptions', '/transactions', '/deposit', '/admin',
-                    '/overview', '/activity', '/monitoring', '/spaces', '/spaces/1', '/servers/1',
-                ]:
+                routes = [
+                    '/cloud/new',
+                    '/cloud',
+                    '/cloud/2',
+                    '/security',
+                    '/',
+                    '/profile',
+                    '/servers',
+                    '/servers/create',
+                    '/subscriptions',
+                    '/transactions',
+                    '/deposit',
+                    '/admin',
+                    '/overview',
+                    '/activity',
+                    '/monitoring',
+                    '/spaces',
+                    '/spaces/1',
+                    '/servers/1',
+                ]
+                for route in routes:
                     inspect_layout(route)
+                page.locator('.lang').click()
+                page.get_by_role('heading', name='SSH demo').wait_for()
+                page.locator('html[lang=en]').wait_for()
+                page.click('.test-btn')
+                page.get_by_text(
+                    'Add the verified host key to known_hosts.', exact=False
+                ).first.wait_for()
+                for route in routes:
+                    inspect_layout(route)
+                page.goto(self.live_server_url + '/cloud/new')
+                page.fill('[name=hostname]', 'draft-02')
+                page.locator('.size-choice').last.click()
+                page.reload()
+                page.locator('[name=hostname]').wait_for()
+                self.assertEqual(page.input_value('[name=hostname]'), 'draft-02')
+                self.assertEqual(page.locator('.size-choice').last.get_attribute('aria-pressed'), 'true')
+                page.goto(self.live_server_url + '/cloud/2')
+                page.set_viewport_size({'width': 390, 'height': 844})
+                page.get_by_role('button', name='End rental').click()
+                page.get_by_role('button', name='Confirm').click()
+                page.wait_for_url('**/spaces')
+                page.get_by_role('link', name='bot-01').wait_for()
+                page.get_by_role('button', name='Open menu').click()
+                page.locator('dialog').get_by_role('link', name='Plans').click()
+                page.get_by_role('button', name='Renew PRO').wait_for()
+                page.locator('.lang').click()
+                page.locator('html[lang=ru]').wait_for()
+                page.set_viewport_size({'width': 1366, 'height': 768})
                 page.goto(self.live_server_url + '/profile')
                 page.locator('.account-grid').wait_for()
                 page.keyboard.press('Control+k')

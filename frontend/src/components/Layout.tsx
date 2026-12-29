@@ -1,7 +1,10 @@
+import { tr } from '../locale'
 import { useEffect, useState } from 'react'
 import { Outlet, Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
+  Cloud,
+  Layers,
   Server,
   FolderOpen,
   Activity,
@@ -17,7 +20,7 @@ import {
   LogOut,
   BookOpen,
 } from 'lucide-react'
-import { Brand, Theme, Modal, Filter, useServers, useSpaces, useProfile } from '../ui'
+import { Brand, Language, Theme, Modal, Filter, useServers, useSpaces, useProfile } from '../ui'
 import { useAuth } from '../hooks/useAuth'
 import { Guide } from './Guide'
 
@@ -33,21 +36,28 @@ export default function Layout() {
     [q, search] = useState(''),
     [idx, focus] = useState(0)
   const nav = [
-    { to: '/overview', label: 'Обзор', icon: LayoutDashboard },
-    { to: '/servers', label: 'Мои серверы', icon: Server },
-    ...(profile?.local_mode ? [{ to: '/spaces', label: 'Файлы', icon: FolderOpen }] : []),
-    { to: '/monitoring', label: 'Мониторинг', icon: Activity },
-    { to: '/activity', label: 'Журнал действий', icon: History },
-    { to: '/profile', label: 'Профиль', icon: UserRound },
-    { to: '/security', label: 'Безопасность', icon: ShieldCheck },
-    { to: '/transactions', label: 'Транзакции', icon: CreditCard },
-    ...(profile?.is_staff ? [{ to: '/admin', label: 'Администрирование', icon: Users }] : []),
+    { to: '/overview', label: tr('Обзор', 'Overview'), icon: LayoutDashboard },
+    { to: '/servers', label: tr('Мои серверы', 'My servers'), icon: Server },
+    ...(profile?.local_mode ? [{ to: '/spaces', label: tr('Файлы', 'Files'), icon: FolderOpen }] : []),
+    ...(profile?.local_mode
+      ? [{ to: '/cloud', label: tr('Аренда · демо', 'Rentals · demo'), icon: Cloud }]
+      : []),
+    { to: '/monitoring', label: tr('Мониторинг', 'Monitoring'), icon: Activity },
+    { to: '/activity', label: tr('Журнал действий', 'Activity log'), icon: History },
+    { to: '/profile', label: tr('Профиль', 'Profile'), icon: UserRound },
+    { to: '/security', label: tr('Безопасность', 'Security'), icon: ShieldCheck },
+    { to: '/subscriptions', label: tr('Тарифы', 'Plans'), icon: Layers },
+    { to: '/transactions', label: tr('Транзакции', 'Transactions'), icon: CreditCard },
+    ...(profile?.is_staff
+      ? [{ to: '/admin', label: tr('Администрирование', 'Administration'), icon: Users }]
+      : []),
   ]
   const current = nav.find((x) => pathname.startsWith(x.to)),
     sub = pathname.split('/')[2],
-    name =
-      sub === 'create'
-        ? 'Создание'
+    name = pathname.startsWith('/cloud')
+      ? undefined
+      : sub === 'create'
+        ? tr('Создание', 'Create')
         : (pathname.startsWith('/spaces') ? spaces : servers).find((x) => x.id === Number(sub))?.name
   useEffect(() => {
     set('')
@@ -74,7 +84,7 @@ export default function Layout() {
   const results = [
     ...servers.map((s) => ({ to: '/servers/' + s.id, label: s.name + ' · ' + s.host, icon: Server })),
     ...spaces.map((s) => ({ to: '/spaces/' + s.id, label: s.name, icon: FolderOpen })),
-    { to: '/servers/create', label: 'Создать подключение', icon: Server },
+    { to: '/servers/create', label: tr('Создать подключение', 'New connection'), icon: Server },
     ...nav,
   ].filter((x) => x.label.toLowerCase().includes(q.toLowerCase().trim()))
   const links = (
@@ -92,7 +102,11 @@ export default function Layout() {
     </nav>
   )
   const account = (
-    <button className="profile-menu-toggle ghost" aria-label="Меню профиля" onClick={() => set('account')}>
+    <button
+      className="profile-menu-toggle ghost"
+      aria-label={tr('Меню профиля', 'Profile menu')}
+      onClick={() => set('account')}
+    >
       {profile?.avatar ? <img src={profile.avatar} alt="" /> : <UserRound />}
       <span>{profile?.username || username}</span>
       <ChevronRight />
@@ -104,9 +118,9 @@ export default function Layout() {
         <Brand />
         {links}
         <div className="side-end">
-          <button className="ghost" title="Справка" onClick={() => set('guide')}>
+          <button className="ghost" title={tr('Справка', 'Help')} onClick={() => set('guide')}>
             <BookOpen />
-            <span>Справка</span>
+            <span>{tr('Справка', 'Help')}</span>
           </button>
           {account}
         </div>
@@ -115,7 +129,7 @@ export default function Layout() {
         <header className="top">
           <button
             className="icon ghost desktop"
-            title={compact ? 'Развернуть меню' : 'Свернуть меню'}
+            title={compact ? tr('Развернуть меню', 'Expand menu') : tr('Свернуть меню', 'Collapse menu')}
             onClick={() => {
               localStorage.setItem('cx-side', compact ? '0' : '1')
               shrink(!compact)
@@ -123,11 +137,16 @@ export default function Layout() {
           >
             <PanelLeft />
           </button>
-          <button className="icon ghost mobile" aria-label="Открыть меню" onClick={() => set('nav')}>
+          <button
+            className="icon ghost mobile"
+            aria-label={tr('Открыть меню', 'Open menu')}
+            onClick={() => set('nav')}
+          >
             <Menu />
           </button>
           <Link className="crumb" to={current?.to || pathname}>
-            {current?.label || (pathname === '/deposit' ? 'Баланс' : 'Подписки')}
+            {current?.label ||
+              (pathname === '/deposit' ? tr('Баланс', 'Balance') : tr('Подписки', 'Subscriptions'))}
           </Link>
           {name && (
             <>
@@ -135,15 +154,22 @@ export default function Layout() {
               <b className="crumb">{name}</b>
             </>
           )}
-          <button className="quick" onClick={palette} aria-label="Поиск и команды">
+          <button
+            className="quick"
+            onClick={palette}
+            aria-label={tr('Поиск и команды', 'Search and commands')}
+          >
             <Search />
-            <span>Найти…</span>
+            <span>{tr('Найти…', 'Search…')}</span>
             <kbd>Ctrl K</kbd>
           </button>
-          <Theme />
+          <div className="row switches">
+            <Language />
+            <Theme />
+          </div>
           <div className="mobile">{account}</div>
         </header>
-        <main className="page">
+        <main className="page" key={pathname}>
           <Outlet />
         </main>
       </div>
@@ -152,30 +178,30 @@ export default function Layout() {
           {links}
           <button onClick={() => set('guide')}>
             <BookOpen />
-            Справка
+            {tr('Справка', 'Help')}{' '}
           </button>
         </Modal>
       )}
       {panel === 'guide' && <Guide close={() => set('')} />}
       {panel === 'account' && (
-        <Modal title={profile?.username || 'Аккаунт'} close={() => set('')}>
+        <Modal title={profile?.username || tr('Аккаунт', 'Account')} close={() => set('')}>
           <div className="stack">
             <p>{profile?.email}</p>
             <Link to="/profile" onClick={() => set('')}>
-              Профиль
+              {tr('Профиль', 'Profile')}{' '}
             </Link>
             <Link to="/security" onClick={() => set('')}>
-              Безопасность и вход
+              {tr('Безопасность и вход', 'Sign-in & security')}{' '}
             </Link>
             <button className="menu-item-danger danger" onClick={() => void logout().catch(() => undefined)}>
               <LogOut />
-              Выйти
+              {tr('Выйти', 'Sign out')}{' '}
             </button>
           </div>
         </Modal>
       )}
       {panel === 'search' && (
-        <Modal title="Поиск и команды" close={() => set('')}>
+        <Modal title={tr('Поиск и команды', 'Search and commands')} close={() => set('')}>
           <div
             className="stack"
             onKeyDown={(e) => {
@@ -192,7 +218,7 @@ export default function Layout() {
             }}
           >
             <Filter
-              label="Сервер, хост или раздел"
+              label={tr('Сервер, хост или раздел', 'Server, host or section')}
               value={q}
               change={(s) => {
                 search(s)
@@ -214,7 +240,7 @@ export default function Layout() {
                   {label}
                 </Link>
               ))}
-              {!results.length && <p>Совпадений нет</p>}
+              {!results.length && <p>{tr('Совпадений нет', 'No matches')}</p>}
             </div>
           </div>
         </Modal>

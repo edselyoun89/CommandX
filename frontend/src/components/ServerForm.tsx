@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { serversApi, type Server, type ServerCreate } from '../api/servers'
@@ -26,7 +27,10 @@ export default function ServerForm({
     if (!task.isPending) onClose()
   }
   return (
-    <Modal title={s ? 'Изменить подключение' : 'Добавить сервер'} close={cancel}>
+    <Modal
+      title={s ? tr('Изменить подключение', 'Edit connection') : tr('Добавить сервер', 'Add server')}
+      close={cancel}
+    >
       <form
         className="server-form stack"
         onSubmit={(e) => {
@@ -43,58 +47,73 @@ export default function ServerForm({
         }}
       >
         <label>
-          Название сервера
+          {tr('Название сервера', 'Server name')}{' '}
           <input required name="name" maxLength={120} defaultValue={s?.name} placeholder="web-prod-01" />
         </label>
         <div className="grid host-row">
           <label>
-            Хост
+            {tr('Хост', 'Host')}{' '}
             <input name="host" required placeholder="server.example.org" defaultValue={s?.host} />
           </label>
           <label>
-            Порт
+            {tr('Порт', 'Port')}{' '}
             <input type="number" name="port" required min={1} max={65535} defaultValue={s?.port || 22} />
           </label>
         </div>
         <label>
-          Пользователь
+          {tr('Пользователь', 'User')}{' '}
           <input required name="username" defaultValue={s?.username} autoComplete="off" />
         </label>
         <label>
-          Способ входа
+          {tr('Способ входа', 'Authentication')}{' '}
           <select value={auth} onChange={(e) => change(e.target.value as Server['auth_type'])}>
-            <option value="password">Пароль</option>
-            <option value="private_key">SSH-ключ</option>
+            <option value="password">{tr('Пароль', 'Password')}</option>
+            <option value="private_key">{tr('SSH-ключ', 'SSH key')}</option>
           </select>
         </label>
         {auth === 'password' ? (
           <label>
-            Пароль
+            {tr('Пароль', 'Password')}{' '}
             <input required={!s} name="password" type="password" autoComplete="new-password" />
           </label>
         ) : (
           <>
             <label>
-              Приватный ключ
+              {tr('Приватный ключ', 'Private key')}{' '}
               <textarea className="mono" name="private_key" required={!s} />
             </label>
             <label>
-              Пароль ключа, если есть
+              {tr('Пароль ключа, если есть', 'Key passphrase, if set')}{' '}
               <input name="passphrase" type="password" autoComplete="new-password" />
             </label>
           </>
         )}
-        {s && <small>При смене адреса, порта или пользователя введите данные входа заново.</small>}
+        {s && (
+          <small>
+            {tr(
+              'При смене адреса, порта или пользователя введите данные входа заново.',
+              'Re-enter credentials after changing the host, port or user.',
+            )}
+          </small>
+        )}
         <small>
-          Перед подключением добавьте проверенный ключ хоста в <code>known_hosts</code> в папке CommandX.
+          {tr(
+            'Перед подключением добавьте проверенный ключ хоста в',
+            'Before connecting, add the verified host key to',
+          )}{' '}
+          <code>known_hosts</code> {tr('в папке CommandX.', 'in the CommandX folder.')}{' '}
         </small>
         {task.isError && <Failure text={errorText(task.error)} />}
         <div className="actions">
           <button type="button" onClick={cancel}>
-            Отмена
+            {tr('Отмена', 'Cancel')}{' '}
           </button>
           <button type="submit" className="primary" disabled={task.isPending}>
-            {task.isPending ? 'Сохранение…' : s ? 'Сохранить' : 'Создать'}
+            {task.isPending
+              ? tr('Сохранение…', 'Saving…')
+              : s
+                ? tr('Сохранить', 'Save')
+                : tr('Создать', 'Create')}
           </button>
         </div>
       </form>

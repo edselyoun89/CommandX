@@ -2,6 +2,7 @@ import logging
 
 from django.conf import settings
 from django.http import JsonResponse
+from django.utils import translation
 
 events = logging.getLogger('commandx.events')
 
@@ -19,7 +20,9 @@ class RequestPolicy:
             )
         ):
             return JsonResponse({'error': 'Локальные пространства отключены'}, status=403)
-        response = self.get_response(request)
+        language = 'en' if request.headers.get('Accept-Language', '').lower().startswith('en') else 'ru'
+        with translation.override(language):
+            response = self.get_response(request)
         if request.path.startswith('/api/'):
             response['Cache-Control'] = 'no-store'
             if request.method != 'GET' or response.status_code >= 400:

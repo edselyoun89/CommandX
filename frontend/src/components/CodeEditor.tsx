@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useState, useEffect } from 'react'
 import Editor from 'react-simple-code-editor'
 import Prism from 'prismjs'
@@ -96,7 +97,7 @@ export default function CodeEditor({
   value,
   onChange,
   language = 'text',
-  placeholder = 'Введите код...',
+  placeholder = tr('Введите код...', 'Enter code…'),
   readOnly = false,
 }: CodeEditorProps) {
   const [detectedLang, setDetectedLang] = useState(language)

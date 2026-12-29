@@ -1,3 +1,4 @@
+import { tr, english, localizeNotice } from '../locale'
 import axios from 'axios'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || ''
@@ -6,6 +7,7 @@ export const apiClient = axios.create({
   baseURL: `${API_BASE_URL}/api`,
   headers: {
     'Content-Type': 'application/json',
+    'Accept-Language': english ? 'en' : 'ru',
   },
   timeout: 60000, // 60 секунд таймаут по умолчанию (увеличено для длительных команд)
 })
@@ -19,21 +21,21 @@ apiClient.interceptors.request.use((config) => {
 
 // Store operation labels only. Never persist URLs, credentials or command arguments here.
 const labels: Record<string, string> = {
-  exec: 'Команда',
-  create_file: 'Создание файла',
-  create_directory: 'Создание каталога',
-  delete_file: 'Удаление',
-  rename_file: 'Переименование',
-  upload_file: 'Загрузка файла',
-  write_file: 'Запись файла',
-  test_connection: 'Проверка SSH',
-  toggle_status: 'Изменение доступа',
-  'create-allocated': 'Создание пространства',
-  servers: 'Добавление сервера',
-  deposit: 'Пополнение',
-  'buy-subscription': 'Подписка',
-  profile: 'Изменение профиля',
-  security: 'Безопасность',
+  exec: tr('Команда', 'Command'),
+  create_file: tr('Создание файла', 'Create file'),
+  create_directory: tr('Создание каталога', 'Create folder'),
+  delete_file: tr('Удаление', 'Delete'),
+  rename_file: tr('Переименование', 'Rename'),
+  upload_file: tr('Загрузка файла', 'Upload file'),
+  write_file: tr('Запись файла', 'Write file'),
+  test_connection: tr('Проверка SSH', 'SSH check'),
+  toggle_status: tr('Изменение доступа', 'Change access'),
+  'create-allocated': tr('Создание пространства', 'Create workspace'),
+  servers: tr('Добавление сервера', 'Add server'),
+  deposit: tr('Пополнение', 'Top up'),
+  'buy-subscription': tr('Подписка', 'Subscription'),
+  profile: tr('Изменение профиля', 'Update profile'),
+  security: tr('Безопасность', 'Security'),
 }
 function record(config: { method?: string; url?: string } | undefined, code: number, failed = false) {
   if (!config?.url || config.method === 'get' || code === 401 || !sessionStorage.getItem('access_token'))
@@ -41,10 +43,23 @@ function record(config: { method?: string; url?: string } | undefined, code: num
   const match = config.url.match(/^\/servers\/(allocated\/)?(\d+)\//)
   const label =
     labels[config.url.split('/').filter(Boolean).pop() || ''] ||
-    (match ? (config.method === 'delete' ? 'Удаление' : config.method === 'patch' ? 'Изменение' : '') : '')
+    (match
+      ? config.method === 'delete'
+        ? tr('Удаление', 'Delete')
+        : config.method === 'patch'
+          ? tr('Изменение', 'Edit')
+          : ''
+      : '')
   if (!label) return
-  const target = match ? (match[1] ? 'Пространство ' : 'SSH ') + '№' + match[2] : 'Аккаунт'
-  const event = { time: new Date().toISOString(), action: label + (failed ? ' · ошибка' : ''), target, code }
+  const target = match
+    ? (match[1] ? tr('Пространство ', 'Workspace ') : 'SSH ') + '№' + match[2]
+    : tr('Аккаунт', 'Account')
+  const event = {
+    time: new Date().toISOString(),
+    action: label + (failed ? tr(' · ошибка', ' · failed') : ''),
+    target,
+    code,
+  }
   try {
     sessionStorage.setItem(
       'cx-log',
@@ -56,10 +71,12 @@ function record(config: { method?: string; url?: string } | undefined, code: num
 }
 apiClient.interceptors.response.use(
   (r) => {
+    localizeNotice(r.data, false, r.config.url?.includes('/allocated/') && r.config.url.endsWith('/exec/'))
     record(r.config, r.status, r.data?.success === false)
     return r
   },
   (e) => {
+    localizeNotice(e.response?.data, true)
     record(e.config, e.response?.status || 0, true)
     return Promise.reject(e)
   },

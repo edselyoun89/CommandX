@@ -258,10 +258,9 @@
 .resource {
   display: grid;
   align-items: center;
-  grid-template-columns: minmax(116px, 1.3fr) minmax(125px, 1.35fr) minmax(92px, 1fr) repeat(
-      3,
-      minmax(82px, 0.85fr)
-    ) 64px 78px;
+  grid-template-columns:
+    minmax(116px, 1.3fr) minmax(125px, 1.35fr) minmax(92px, 1fr) repeat(3, minmax(82px, 0.85fr))
+    64px 78px;
   padding: 14px 18px;
   gap: 14px;
 }

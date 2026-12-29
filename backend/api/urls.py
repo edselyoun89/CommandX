@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .ai_views import ai_chat
+from .demo import Demo
 from .payment_views import (
     allocated_server_create_directory,
     allocated_server_create_file,
@@ -40,6 +41,7 @@ router = DefaultRouter()
 router.register(r'servers', ServerViewSet, basename='server')
 
 urlpatterns = [
+    path('demo/', Demo.as_view(), name='demo'),
     # Важно: пути для серверов должны быть ДО router.urls, чтобы не конфликтовать
     path('servers/allocated/', get_allocated_servers, name='get-allocated-servers'),
     path('servers/allocated/<int:server_id>/exec/', allocated_server_exec, name='allocated-server-exec'),

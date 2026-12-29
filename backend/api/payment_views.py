@@ -4,6 +4,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction as db_transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view, permission_classes
@@ -27,6 +28,13 @@ from .allocated_server_utils import (
 from .models import AllocatedServer, ServerMetric, Transaction, UserProfile
 
 User = get_user_model()
+
+
+def active_workspace(user, pk):
+    available = Q(demo_image='')
+    if settings.LOCAL_MODE:
+        available |= Q(expires_at__gt=timezone.now())
+    return AllocatedServer.objects.filter(available).get(pk=pk, user=user, is_active=True)
 
 
 @api_view(['POST'])
@@ -279,7 +287,7 @@ def get_allocated_servers(request):
     """
     GET /api/servers/allocated/
     """
-    servers = AllocatedServer.objects.filter(user=request.user)
+    servers = AllocatedServer.objects.filter(user=request.user, demo_image='')
 
     servers_data = []
     for server in servers:
@@ -318,7 +326,7 @@ def create_user_allocated_server(request):
     if not name:
         return Response({'error': 'Название сервера обязательно'}, status=status.HTTP_400_BAD_REQUEST)
 
-    if AllocatedServer.objects.filter(user=request.user).count() >= 5:
+    if AllocatedServer.objects.filter(user=request.user, demo_image='').count() >= 5:
         return Response({'error': 'Доступно до пяти пространств'}, status=409)
     try:
         allocated_server = AllocatedServer.objects.create(
@@ -375,7 +383,7 @@ def allocated_server_exec(request, server_id):
     Body: {"command": "ls -la"}
     """
     try:
-        server = AllocatedServer.objects.get(id=server_id, user=request.user, is_active=True)
+        server = active_workspace(request.user, server_id)
     except AllocatedServer.DoesNotExist:
         return Response({'error': 'Сервер не найден'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -403,7 +411,7 @@ def allocated_server_ls(request, server_id):
     GET /api/servers/allocated/{id}/ls/?path=/home/user
     """
     try:
-        server = AllocatedServer.objects.get(id=server_id, user=request.user, is_active=True)
+        server = active_workspace(request.user, server_id)
     except AllocatedServer.DoesNotExist:
         return Response({'error': 'Сервер не найден'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -425,7 +433,7 @@ def allocated_server_upload_file(request, server_id):
     Body: multipart/form-data с полями 'file' и 'remote_path'
     """
     try:
-        server = AllocatedServer.objects.get(id=server_id, user=request.user, is_active=True)
+        server = active_workspace(request.user, server_id)
     except AllocatedServer.DoesNotExist:
         return Response(
             {'success': False, 'message': 'Сервер не найден'}, status=status.HTTP_404_NOT_FOUND
@@ -476,7 +484,7 @@ def allocated_server_create_file(request, server_id):
     Body: {"file_path": "/path/to/file"}
     """
     try:
-        server = AllocatedServer.objects.get(id=server_id, user=request.user, is_active=True)
+        server = active_workspace(request.user, server_id)
     except AllocatedServer.DoesNotExist:
         return Response(
             {'success': False, 'message': 'Сервер не найден'}, status=status.HTTP_404_NOT_FOUND
@@ -506,7 +514,7 @@ def allocated_server_create_directory(request, server_id):
     Body: {"dir_path": "/path/to/directory"}
     """
     try:
-        server = AllocatedServer.objects.get(id=server_id, user=request.user, is_active=True)
+        server = active_workspace(request.user, server_id)
     except AllocatedServer.DoesNotExist:
         return Response(
             {'success': False, 'message': 'Сервер не найден'}, status=status.HTTP_404_NOT_FOUND
@@ -537,7 +545,7 @@ def allocated_server_delete_file(request, server_id):
     Body: {"file_path": "/path/to/file"}
     """
     try:
-        server = AllocatedServer.objects.get(id=server_id, user=request.user, is_active=True)
+        server = active_workspace(request.user, server_id)
     except AllocatedServer.DoesNotExist:
         return Response(
             {'success': False, 'message': 'Сервер не найден'}, status=status.HTTP_404_NOT_FOUND
@@ -568,7 +576,7 @@ def allocated_server_rename_file(request, server_id):
     Body: {"old_path": "/path/to/old", "new_path": "/path/to/new"}
     """
     try:
-        server = AllocatedServer.objects.get(id=server_id, user=request.user, is_active=True)
+        server = active_workspace(request.user, server_id)
     except AllocatedServer.DoesNotExist:
         return Response(
             {'success': False, 'message': 'Сервер не найден'}, status=status.HTTP_404_NOT_FOUND
@@ -600,7 +608,7 @@ def allocated_server_read_file(request, server_id):
     GET /api/servers/allocated/{id}/read_file/?file_path=/path/to/file
     """
     try:
-        server = AllocatedServer.objects.get(id=server_id, user=request.user, is_active=True)
+        server = active_workspace(request.user, server_id)
     except AllocatedServer.DoesNotExist:
         return Response(
             {'success': False, 'message': 'Сервер не найден'}, status=status.HTTP_404_NOT_FOUND
@@ -630,7 +638,7 @@ def allocated_server_write_file(request, server_id):
     Body: {"file_path": "/path/to/file", "content": "file content"}
     """
     try:
-        server = AllocatedServer.objects.get(id=server_id, user=request.user, is_active=True)
+        server = active_workspace(request.user, server_id)
     except AllocatedServer.DoesNotExist:
         return Response(
             {'success': False, 'message': 'Сервер не найден'}, status=status.HTTP_404_NOT_FOUND
@@ -662,7 +670,7 @@ def allocated_server_search_files(request, server_id):
     Body: {"search_path": "~", "pattern": "filename", "max_results": 100}
     """
     try:
-        server = AllocatedServer.objects.get(id=server_id, user=request.user, is_active=True)
+        server = active_workspace(request.user, server_id)
     except AllocatedServer.DoesNotExist:
         return Response(
             {'success': False, 'message': 'Сервер не найден'}, status=status.HTTP_404_NOT_FOUND
@@ -700,7 +708,7 @@ def toggle_allocated_server_status(request, server_id):
     Переключает статус выданного сервера
     """
     try:
-        server = AllocatedServer.objects.get(id=server_id, user=request.user)
+        server = AllocatedServer.objects.get(id=server_id, user=request.user, demo_image="")
     except AllocatedServer.DoesNotExist:
         return Response({'error': 'Сервер не найден'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -724,7 +732,7 @@ def delete_allocated_server(request, server_id):
     Удаляет выданный сервер пользователя
     """
     try:
-        server = AllocatedServer.objects.get(id=server_id, user=request.user)
+        server = AllocatedServer.objects.get(id=server_id, user=request.user, demo_image="")
     except AllocatedServer.DoesNotExist:
         return Response(
             {'success': False, 'message': 'Сервер не найден'}, status=status.HTTP_404_NOT_FOUND
@@ -760,7 +768,7 @@ def allocated_server_detailed_stats(request, server_id):
     Получает детальную статистику с процентами для allocated сервера
     """
     try:
-        server = AllocatedServer.objects.get(id=server_id, user=request.user, is_active=True)
+        server = active_workspace(request.user, server_id)
     except AllocatedServer.DoesNotExist:
         return Response({'error': 'Сервер не найден'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -825,7 +833,7 @@ def allocated_server_metrics_history(request, server_id):
     Получает историю метрик для allocated сервера
     """
     try:
-        server = AllocatedServer.objects.get(id=server_id, user=request.user, is_active=True)
+        server = active_workspace(request.user, server_id)
     except AllocatedServer.DoesNotExist:
         return Response({'error': 'Сервер не найден'}, status=status.HTTP_404_NOT_FOUND)
 

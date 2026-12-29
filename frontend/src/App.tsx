@@ -13,6 +13,7 @@ const CreateServer = lazy(() => import('./pages/CreateServer'))
 const Admin = lazy(() => import('./pages/Admin'))
 const Subscriptions = lazy(() => import('./pages/Subscriptions'))
 const Transactions = lazy(() => import('./pages/Transactions'))
+const Cloud = lazy(() => import('./pages/Cloud'))
 const Deposit = lazy(() => import('./pages/Deposit'))
 export default function App() {
   const { token, isLoading } = useAuth()
@@ -24,6 +25,8 @@ export default function App() {
         <Route path="/login" element={token ? <Navigate to="/profile" replace /> : <Login />} />
         <Route path="/register" element={token ? <Navigate to="/profile" replace /> : <Login register />} />
         <Route element={token ? <Layout /> : <Navigate to="/login" replace />}>
+          <Route path="/cloud" element={<Cloud />} />
+          <Route path="/cloud/:id" element={<Cloud />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/security" element={<Security />} />
           <Route path="/admin" element={<Admin />} />

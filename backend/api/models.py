@@ -145,6 +145,8 @@ class AllocatedServer(models.Model):
     port = models.PositiveIntegerField(default=22, verbose_name='Порт')
     username = models.CharField(max_length=120, verbose_name='Имя пользователя')
     password = EncryptedTextField(blank=True, default='', verbose_name='Пароль')
+    demo_image = models.CharField(max_length=32, blank=True, default='')
+    demo_region = models.CharField(max_length=32, blank=True, default='')
     cpu_cores = models.PositiveIntegerField(default=1, verbose_name='Ядра CPU')
     memory_gb = models.PositiveIntegerField(default=1, verbose_name='Память (GB)')
     disk_gb = models.PositiveIntegerField(default=10, verbose_name='Диск (GB)')
@@ -216,3 +218,21 @@ def invalidate_connection(sender, instance, **kwargs):
     from .ssh_utils import _connection_pool
 
     _connection_pool.close_connection(instance)
+
+
+class DemoAccount(models.Model):
+    # No conversion to UserProfile.balance, even if LOCAL_MODE is changed later.
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    credits = models.PositiveIntegerField(default=1500)
+    version = models.PositiveIntegerField(default=0)
+    plan = models.CharField(max_length=8, default='free')
+    until = models.DateTimeField(null=True, blank=True)
+
+
+class DemoEntry(models.Model):
+    account = models.ForeignKey(DemoAccount, on_delete=models.CASCADE, related_name='entries')
+    action = models.CharField(max_length=20)
+    target = models.CharField(max_length=120, blank=True)
+    delta = models.IntegerField()
+    balance = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)

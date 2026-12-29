@@ -1,5 +1,7 @@
+import { tr } from '../locale'
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useMutation } from '@tanstack/react-query'
+import { paymentApi } from '../api/payment'
 import { serversApi } from '../api/servers'
 import { sanitizeError } from '../utils/sanitizeError'
 import { Maximize, Minimize, Plus, Minus, Trash2, CornerDownLeft, Terminal } from 'lucide-react'
@@ -41,7 +43,7 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
       const activityKey = `${CONSOLE_ACTIVITY_PREFIX}${serverId}_${serverType}`
       sessionStorage.setItem(activityKey, Date.now().toString())
     } catch (error) {
-      console.error('Ошибка сохранения истории консоли:', error)
+      console.error(tr('Ошибка сохранения истории консоли:', 'Failed to save console history'), error)
     }
   }
 
@@ -53,7 +55,7 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
       const uniqueCommands = Array.from(new Set(newCommandHistory)).slice(-100)
       sessionStorage.setItem(storageKey, JSON.stringify(uniqueCommands))
     } catch (error) {
-      console.error('Ошибка сохранения истории команд:', error)
+      console.error(tr('Ошибка сохранения истории команд:', 'Failed to save command history'), error)
     }
   }
 
@@ -66,7 +68,7 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
         return JSON.parse(saved)
       }
     } catch (error) {
-      console.error('Ошибка загрузки истории команд:', error)
+      console.error(tr('Ошибка загрузки истории команд:', 'Failed to load command history'), error)
     }
     return []
   }, [serverId, serverType])
@@ -98,7 +100,7 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
         return JSON.parse(savedHistory)
       }
     } catch (error) {
-      console.error('Ошибка загрузки истории консоли:', error)
+      console.error(tr('Ошибка загрузки истории консоли:', 'Failed to load console history'), error)
     }
 
     return []
@@ -228,6 +230,8 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
     mutationFn: async (cmd: string) => {
       // Сохраняем текущую директорию ДО выполнения команды для истории
       const directory = currentDirectory
+      if (serverType === 'allocated')
+        return { ...(await paymentApi.allocatedServerExec(serverId, cmd)), directory }
       const quote = (path: string) => "'" + path.replace(/'/g, "'\\''") + "'"
       const cwd = directory === '~' ? '"$HOME"' : quote(directory)
       const cd = /^cd(?:\s+([^;&|<>]+))?$/.exec(cmd.trim())
@@ -254,7 +258,7 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
           ? sanitizeError(data.stderr)
           : data.success
             ? undefined
-            : 'Команда завершилась с ошибкой',
+            : tr('Команда завершилась с ошибкой', 'Command failed'),
         directory: commandDirectory,
       }
 
@@ -284,7 +288,9 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
     },
     onError: (error: any) => {
       const errorMessage = sanitizeError(
-        error?.response?.data?.error || error?.message || 'Ошибка выполнения команды',
+        error?.response?.data?.error ||
+          error?.message ||
+          tr('Ошибка выполнения команды', 'Could not run command'),
       )
       // Сохраняем путь, в котором была выполнена команда
       const commandDirectory = currentDirectory
@@ -333,7 +339,12 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
     if (command.trim() && !execMutation.isPending) {
       if (
         /\b(rm|rmdir|shutdown|reboot|mkfs|truncate|poweroff)\b/i.test(command) &&
-        !window.confirm('Команда может удалить данные или остановить сервер. Продолжить?')
+        !window.confirm(
+          tr(
+            'Команда может удалить данные или остановить сервер. Продолжить?',
+            'This command may erase data or stop your server. Continue?',
+          ),
+        )
       )
         return
       execMutation.mutate(command)
@@ -347,7 +358,15 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
     (h.command + ' ' + h.output + ' ' + (h.error || '')).toLowerCase().includes(query.toLowerCase()),
   )
   function clear() {
-    if (!confirm('Очистить историю команд и вывод в этой вкладке?')) return
+    if (
+      !confirm(
+        tr(
+          'Очистить историю команд и вывод в этой вкладке?',
+          'Clear command history and output in this tab?',
+        ),
+      )
+    )
+      return
     setHistory([])
     setCommandHistory([])
     saveHistory([])
@@ -363,11 +382,11 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
       }}
     >
       <div className="terminal-tools row wrap">
-        <Filter value={query} change={filter} label="Поиск по выводу" />
+        <Filter value={query} change={filter} label={tr('Поиск по выводу', 'Search output')} />
         <div className="row">
           <button
             className="icon ghost"
-            aria-label="Уменьшить шрифт"
+            aria-label={tr('Уменьшить шрифт', 'Decrease font size')}
             disabled={font <= 12}
             onClick={() => size(font - 1)}
           >
@@ -376,7 +395,7 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
           <small>{font}</small>
           <button
             className="icon ghost"
-            aria-label="Увеличить шрифт"
+            aria-label={tr('Увеличить шрифт', 'Increase font size')}
             disabled={font >= 24}
             onClick={() => size(font + 1)}
           >
@@ -384,7 +403,7 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
           </button>
           <button
             className="icon ghost"
-            aria-label="Очистить историю"
+            aria-label={tr('Очистить историю', 'Clear history')}
             onClick={clear}
             disabled={!history.length || execMutation.isPending}
           >
@@ -392,7 +411,7 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
           </button>
           <button
             className="icon ghost"
-            aria-label={full ? 'Свернуть' : 'На весь экран'}
+            aria-label={full ? tr('Свернуть', 'Exit full screen') : tr('На весь экран', 'Full screen')}
             onClick={() => expand(!full)}
           >
             {full ? <Minimize /> : <Maximize />}
@@ -403,13 +422,21 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
         {!history.length ? (
           <div className="stack">
             <Terminal />
-            <p>Введите команду и нажмите Enter. Стрелки ↑ и ↓ открывают историю.</p>
+            <p>
+              {tr(
+                'Введите команду и нажмите Enter. Стрелки ↑ и ↓ открывают историю.',
+                'Type a command and press Enter. Use ↑ and ↓ for history.',
+              )}
+            </p>
             <small>
-              Команды выполняются по отдельности. История сохраняется в этой вкладке. Не вводите секреты.
+              {tr(
+                'Команды выполняются по отдельности. История сохраняется в этой вкладке. Не вводите секреты.',
+                'Each command runs separately. History is kept in this tab. Never enter secrets.',
+              )}{' '}
             </small>
           </div>
         ) : !rows.length ? (
-          <p>Совпадений нет</p>
+          <p>{tr('Совпадений нет', 'No matches')}</p>
         ) : (
           rows.map((h, i) => (
             <div key={i} className="entry">
@@ -423,7 +450,7 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
             </div>
           ))
         )}
-        {execMutation.isPending && <p>Выполняется…</p>}
+        {execMutation.isPending && <p>{tr('Выполняется…', 'Running…')}</p>}
       </div>
       <form
         className="row console-input-form"
@@ -434,7 +461,9 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
       >
         <span className="orange">{currentDirectory} $</span>
         <input
-          aria-label="Команда SSH"
+          aria-label={
+            serverType === 'allocated' ? tr('Демо-команда', 'Demo command') : tr('Команда SSH', 'SSH command')
+          }
           style={{ fontSize: font }}
           autoComplete="off"
           autoCapitalize="off"
@@ -443,13 +472,13 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
           value={command}
           onChange={handleCommandChange}
           onKeyDown={handleKeyDown}
-          placeholder="Введите команду"
+          placeholder={tr('Введите команду', 'Enter a command')}
           readOnly={execMutation.isPending}
         />
         <button
           type="submit"
           className="primary icon"
-          aria-label="Выполнить"
+          aria-label={tr('Выполнить', 'Run')}
           disabled={!command.trim() || execMutation.isPending}
         >
           <CornerDownLeft />

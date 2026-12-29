@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -12,7 +13,7 @@ import {
   LockKeyhole,
   Fingerprint,
 } from 'lucide-react'
-import { Brand, Theme, Meter } from '../ui'
+import { Brand, Language, Theme, Meter } from '../ui'
 import { Guide } from '../components/Guide'
 import Rack from '../components/Rack'
 import { useAuth } from '../hooks/useAuth'
@@ -24,10 +25,10 @@ const sample = [
   ['db-main-01', '192.0.2.23', 18, 46, 61],
 ] as const
 const tabs = [
-  ['Серверы', Server],
-  ['Терминал', Terminal],
-  ['Файлы', Folder],
-  ['Мониторинг', Activity],
+  [tr('Серверы', 'Servers'), Server],
+  [tr('Терминал', 'Terminal'), Terminal],
+  [tr('Файлы', 'Files'), Folder],
+  [tr('Мониторинг', 'Monitoring'), Activity],
 ] as const
 function Demo() {
   const [tab, set] = useState(0),
@@ -44,14 +45,22 @@ function Demo() {
             </button>
           ))}
         </div>
-        <span className="caption">Демо-данные</span>
+        <span className="caption">{tr('Демо-данные', 'Demo data')}</span>
       </div>
       {tab === 0 ? (
         <div className="scroll">
           <table>
             <thead>
               <tr>
-                {['Сервер', 'Статус', 'IP-адрес', 'CPU', 'RAM', 'Диск', ''].map((x) => (
+                {[
+                  tr('Сервер', 'Server'),
+                  tr('Статус', 'Status'),
+                  tr('IP-адрес', 'IP address'),
+                  'CPU',
+                  'RAM',
+                  tr('Диск', 'Disk'),
+                  '',
+                ].map((x) => (
                   <th key={x}>{x}</th>
                 ))}
               </tr>
@@ -72,7 +81,7 @@ function Demo() {
                     </button>
                   </td>
                   <td>
-                    <span className="state good">Доступен</span>
+                    <span className="state good">{tr('Доступен', 'Online')}</span>
                   </td>
                   <td className="mono">{h}</td>
                   {data.map((v, j) => (
@@ -83,7 +92,7 @@ function Demo() {
                   <td>
                     <button
                       className="ghost icon"
-                      aria-label={'Терминал ' + n}
+                      aria-label={tr('Терминал ', 'Terminal ') + n}
                       onClick={() => {
                         choose(i)
                         set(1)
@@ -98,8 +107,12 @@ function Demo() {
           </table>
         </div>
       ) : (
-        <div className="demo-content">
-          <select aria-label="Демонстрационный сервер" value={host} onChange={(e) => choose(+e.target.value)}>
+        <div className="demo-content" key={tab}>
+          <select
+            aria-label={tr('Демонстрационный сервер', 'Demo server')}
+            value={host}
+            onChange={(e) => choose(+e.target.value)}
+          >
             {sample.map(([n], i) => (
               <option key={n} value={i}>
                 {n}
@@ -131,7 +144,7 @@ function Demo() {
             <div className="row wrap">
               {stats.map((v, i) => (
                 <div key={i}>
-                  <p>{['CPU', 'RAM', 'Диск'][i]}</p>
+                  <p>{['CPU', 'RAM', tr('Диск', 'Disk')][i]}</p>
                   <Meter n={v} />
                 </div>
               ))}
@@ -151,20 +164,23 @@ export default function Home() {
         <header className="land-head row">
           <Brand />
           <nav className="row">
-            <a href="#workspace">Интерфейс</a>
-            <a href="#protection">Безопасность</a>
+            <a href="#workspace">{tr('Интерфейс', 'Workspace')}</a>
+            <a href="#protection">{tr('Безопасность', 'Security')}</a>
             <button className="text" onClick={() => set(true)}>
-              Справка
+              {tr('Справка', 'Help')}{' '}
             </button>
           </nav>
-          <Theme />
+          <div className="row switches">
+            <Language />
+            <Theme />
+          </div>
           {!token && (
             <Link className="enter" to="/login">
-              Войти
+              {tr('Войти', 'Sign in')}{' '}
             </Link>
           )}
           <Link className="btn" to={token ? '/servers' : '/register'}>
-            {token ? 'Панель' : 'Регистрация'}
+            {token ? tr('Панель', 'Dashboard') : tr('Регистрация', 'Sign up')}
             <ArrowRight />
           </Link>
         </header>
@@ -173,56 +189,88 @@ export default function Home() {
             <div>
               <div className="eyebrow">
                 <i />
-                Панель для Linux
+                {tr('Панель для Linux', 'Linux control panel')}{' '}
               </div>
               <h1>
-                Управление
-                <br />
-                серверами<span>_</span>
+                {tr('Управление', 'Manage')} <br />
+                {tr('серверами', 'servers')}
+                <span>_</span>
               </h1>
               <p>
-                Подключайтесь по SSH, редактируйте файлы и следите за нагрузкой на серверы прямо в браузере.
+                {tr(
+                  'Подключайтесь по SSH, редактируйте файлы и следите за нагрузкой на серверы прямо в браузере.',
+                  'Connect over SSH, edit files and track server load from your browser.',
+                )}{' '}
               </p>
               <div className="row wrap">
                 <Link to={token ? '/servers' : '/register'} className="btn primary">
-                  {token ? 'Открыть панель' : 'Начать работу'}
+                  {token ? tr('Открыть панель', 'Open dashboard') : tr('Начать работу', 'Get started')}
                   <ArrowRight />
                 </Link>
                 <a className="btn ghost" href="#workspace">
-                  Смотреть демо
-                  <ArrowDown />
+                  {tr('Смотреть демо', 'Explore demo')} <ArrowDown />
                 </a>
               </div>
             </div>
             <Rack />
           </section>
           <Demo />
+          <section className="try-cloud">
+            <div className="stack">
+              <div className="eyebrow">
+                <i />
+                {tr('Тестовая аренда', 'Rental sandbox')}
+              </div>
+              <h2>{tr('Пока нет своего сервера?', 'No server yet?')}</h2>
+              <p>
+                {tr(
+                  'Выберите конфигурацию, откройте консоль и загрузите файлы. На старте дадим 1 500 тестовых кредитов. Реальный VPS не создаётся.',
+                  'Choose a configuration, open the console and upload files with 1,500 starter credits. This demo does not provision a real VPS.',
+                )}
+              </p>
+            </div>
+            <Link className="btn" to={token ? '/cloud/new' : '/register?next=cloud'}>
+              {tr('Собрать демо-сервер', 'Configure demo server')}
+              <ArrowRight />
+            </Link>
+          </section>
           <section id="protection" className="protection">
             <div>
               <div className="eyebrow">
                 <i />
-                Безопасность
+                {tr('Безопасность', 'Security')}{' '}
               </div>
-              <h2>Контроль доступа</h2>
+              <h2>{tr('Контроль доступа', 'Access control')}</h2>
             </div>
             <div>
-              {[
+              {(
                 [
-                  ShieldCheck,
-                  'Проверка хоста',
-                  'Подключение устанавливается только с сервером, чей ключ вы добавили в known_hosts.',
-                ],
-                [
-                  LockKeyhole,
-                  'Шифрование данных',
-                  'Пароли и приватные ключи SSH сохраняются в базе в зашифрованном виде.',
-                ],
-                [
-                  Fingerprint,
-                  'Второй фактор',
-                  'Включите одноразовые коды в профиле. При необходимости завершите все сеансы.',
-                ],
-              ].map(([Icon, t, p]) => (
+                  [
+                    ShieldCheck,
+                    tr('Проверка хоста', 'Host verification'),
+                    tr(
+                      'Подключение устанавливается только с сервером, чей ключ вы добавили в known_hosts.',
+                      'CommandX connects only when the server key matches your known_hosts file.',
+                    ),
+                  ],
+                  [
+                    LockKeyhole,
+                    tr('Шифрование данных', 'Data encryption'),
+                    tr(
+                      'Пароли и приватные ключи SSH сохраняются в базе в зашифрованном виде.',
+                      'SSH passwords and private keys are encrypted in the database.',
+                    ),
+                  ],
+                  [
+                    Fingerprint,
+                    tr('Второй фактор', 'Second factor'),
+                    tr(
+                      'Включите одноразовые коды в профиле. При необходимости завершите все сеансы.',
+                      'Enable one-time codes in your profile. End all sessions whenever needed.',
+                    ),
+                  ],
+                ] as const
+              ).map(([Icon, t, p]) => (
                 <article key={String(t)}>
                   <Icon />
                   <div>
@@ -237,7 +285,7 @@ export default function Home() {
         <footer className="row spread">
           <Brand />
           <button className="text" onClick={() => set(true)}>
-            Начало работы <ArrowRight />
+            {tr('Начало работы', 'Getting started')} <ArrowRight />
           </button>
         </footer>
       </div>

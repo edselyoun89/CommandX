@@ -1,0 +1,241 @@
+.cloud {
+  max-width: 1220px;
+}
+.cloud .page-title {
+  margin: 0;
+}
+.credit-strip {
+  padding: 14px 0;
+  border-block: 1px solid var(--line);
+  margin: 2px 0 12px;
+  color: var(--sub);
+  font-size: 14px;
+}
+.credit-strip div {
+  margin-right: auto;
+}
+.credit-strip b {
+  font: 500 12px var(--mono);
+  letter-spacing: 0.07em;
+  margin-right: 8px;
+}
+.credit-strip a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 13px var(--mono);
+  padding: 6px;
+  color: var(--text);
+  border-radius: 4px;
+}
+.credit-strip a:hover {
+  color: var(--accent);
+  background: var(--hover);
+}
+.credit-strip a:last-child svg:last-child {
+  color: var(--accent);
+}
+.build-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(294px, 1fr);
+  gap: clamp(24px, 4vw, 70px);
+  align-items: start;
+}
+.build-grid > .stack {
+  gap: 24px;
+}
+.build-grid > * {
+  min-width: 0;
+}
+.build-grid input,
+.build-grid select {
+  background: var(--surface);
+  min-height: 44px;
+}
+.build-grid h2 {
+  margin-top: 7px;
+}
+.size-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: -10px;
+}
+.size-choice {
+  padding: 16px;
+  justify-content: flex-start;
+  gap: 16px;
+  text-align: left;
+  background: var(--panel);
+  border-color: var(--line);
+}
+.size-choice[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+.size-choice > i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+}
+.size-choice[aria-pressed='true'] i {
+  background: var(--accent);
+  color: var(--bg);
+  border-color: transparent;
+}
+.size-choice i svg {
+  width: 14px;
+  stroke-width: 3;
+}
+.size-choice strong {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.size-choice small,
+.ledger small {
+  display: block;
+  color: var(--sub);
+  margin-top: 5px;
+  font-size: 13px;
+}
+.size-choice b,
+.size-choice strong {
+  font: 500 14px var(--mono);
+}
+.size-choice b {
+  letter-spacing: 0.04em;
+}
+.bill {
+  position: sticky;
+  top: 24px;
+  gap: 14px;
+}
+.bill > b {
+  overflow-wrap: anywhere;
+}
+.bill p {
+  margin-top: -10px;
+  font-size: 14px;
+}
+.bill .total {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.bill .total b,
+.price {
+  font: 500 24px var(--mono);
+}
+.bill button {
+  min-height: 46px;
+}
+.chipart {
+  height: 44px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.chipart i {
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+  transition:
+    background 0.22s,
+    border-color 0.22s;
+}
+.chipart i:before {
+  content: '';
+  width: 65%;
+  height: 4px;
+  border-block: 2px dotted var(--edge);
+}
+.chipart .on {
+  background: var(--high);
+  border-color: var(--accent);
+}
+.chipart .on:before {
+  border-color: var(--accent);
+}
+.plan-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.plan-list .box {
+  min-width: 0;
+}
+.plan-list .box button {
+  margin-top: auto;
+}
+.active-plan {
+  border-color: var(--accent);
+}
+.ledger > .row {
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.ledger > .row > div:last-child {
+  text-align: right;
+}
+.ledger strong {
+  overflow-wrap: anywhere;
+}
+.rental-row > div {
+  flex: 1;
+}
+.rental-row > svg {
+  color: var(--accent);
+}
+.account-title {
+  margin: 36px 0 20px;
+}
+@media (max-width: 1110px) {
+  .plan-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  }
+}
+@media (max-width: 780px) {
+  .build-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bill {
+    position: static;
+  }
+  .cloud .credit-strip {
+    margin-bottom: 0;
+    gap: 4px 14px;
+  }
+  .credit-strip div {
+    flex-basis: 100%;
+  }
+  .size-choice {
+    padding: 14px 10px;
+    gap: 10px;
+  }
+  .size-choice small {
+    font-size: 12px;
+  }
+  .size-choice strong {
+    font-size: 13px;
+  }
+  .rental-row > div {
+    flex-basis: 70%;
+  }
+  .rental-row svg:last-child {
+    margin-left: auto;
+  }
+  .plan-list {
+    grid-template-columns: 1fr;
+  }
+  .ledger .row > div:last-child {
+    flex-shrink: 0;
+  }
+  .chipart {
+    height: 30px;
+  }
+}

@@ -1,10 +1,11 @@
+import { tr } from '../locale'
 import { Modal } from '../ui'
 export default function ConfirmDialog({
   isOpen,
   title,
   message,
-  confirmText = 'Подтвердить',
-  cancelText = 'Отмена',
+  confirmText = tr('Подтвердить', 'Confirm'),
+  cancelText = tr('Отмена', 'Cancel'),
   onConfirm,
   onCancel,
   type = 'warning',

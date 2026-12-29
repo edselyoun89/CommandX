@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { lazy, Suspense, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -10,10 +11,10 @@ const Monitoring = lazy(() => import('../components/Monitoring'))
 const Packages = lazy(() => import('../components/PackagesManager'))
 const Assistant = lazy(() => import('../components/AIAssistant'))
 const tabs = [
-  ['console', 'Консоль', Terminal],
-  ['files', 'Файлы', Folder],
-  ['monitoring', 'Мониторинг', ChartLine],
-  ['packages', 'Пакеты', Boxes],
+  ['console', tr('Консоль', 'Console'), Terminal],
+  ['files', tr('Файлы', 'Files'), Folder],
+  ['monitoring', tr('Мониторинг', 'Monitoring'), ChartLine],
+  ['packages', tr('Пакеты', 'Packages'), Boxes],
 ] as const
 export default function Detail({ serverType = 'ssh' }: { serverType?: 'allocated' | 'ssh' }) {
   const id = Number(useParams().id)
@@ -46,12 +47,12 @@ export default function Detail({ serverType = 'ssh' }: { serverType?: 'allocated
     <div className="stack" key={serverType + id}>
       <Link className="row muted" to={local ? '/spaces' : '/servers'}>
         <ArrowLeft />
-        {local ? 'Файловые пространства' : 'Мои серверы'}
+        {local ? tr('Файловые пространства', 'File workspaces') : tr('Мои серверы', 'My servers')}
       </Link>
       {query.isLoading ? (
         <Loading />
       ) : !host ? (
-        <Failure text="Ресурс недоступен" retry={query.refetch} />
+        <Failure text={tr('Ресурс недоступен', 'Resource unavailable')} retry={query.refetch} />
       ) : (
         <>
           <Title title={host.name}>
@@ -59,21 +60,21 @@ export default function Detail({ serverType = 'ssh' }: { serverType?: 'allocated
               {!local && (
                 <button className="test-btn" onClick={test} disabled={testing || !host.is_active}>
                   <Plug />
-                  {testing ? 'Проверяем…' : 'Проверить SSH'}
+                  {testing ? tr('Проверяем…', 'Checking…') : tr('Проверить SSH', 'Test SSH')}
                 </button>
               )}
               <button onClick={() => show(true)}>
                 <MessageSquare />
-                Помощник
+                {tr('Помощник', 'Assistant')}{' '}
               </button>
             </div>
           </Title>
           <div className="row wrap host-info">
             <span className={'state ' + (host.is_active ? 'good' : '')}>
-              {host.is_active ? 'Включён' : 'Отключён'}
+              {host.is_active ? tr('Включён', 'Enabled') : tr('Отключён', 'Disabled')}
             </span>
             {local ? (
-              <span>Локальное хранилище</span>
+              <span>{tr('Локальное хранилище', 'Local storage')}</span>
             ) : (
               <span className="mono row">
                 {host.username}@{host.host}:{host.port}
@@ -94,7 +95,12 @@ export default function Detail({ serverType = 'ssh' }: { serverType?: 'allocated
           )}
           <Suspense fallback={<Loading />}>
             {!host.is_active ? (
-              <p>Чтобы начать работу, включите ресурс в списке.</p>
+              <p>
+                {tr(
+                  'Чтобы начать работу, включите ресурс в списке.',
+                  'Enable this resource in the list to get started.',
+                )}
+              </p>
             ) : tab === 'console' ? (
               <Console serverId={id} />
             ) : tab === 'files' ? (

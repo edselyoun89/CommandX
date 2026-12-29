@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -20,27 +21,36 @@ export default function CreateServer() {
   if (!p) return <Failure retry={refetch} />
   return (
     <>
-      <Title title="Новое подключение" hint="Выберите, с чем будете работать." />
+      <Title
+        title={tr('Новое подключение', 'New connection')}
+        hint={tr('Выберите, с чем будете работать.', 'Choose how to get started.')}
+      />
       <div className="stack narrow">
+        {p.local_mode && (
+          <button className="rental-link row spread" onClick={() => go('/cloud/new')}>
+            <span>{tr('Нужен сервер? Попробуйте демо-аренду', 'Need a server? Try a demo rental')}</span>
+            <ArrowRight />
+          </button>
+        )}
         <div className="tabs">
           <button className="type-btn" aria-pressed={!space} onClick={() => choose(false)}>
             <Server />
-            SSH-сервер
+            {tr('SSH-сервер', 'SSH server')}{' '}
           </button>
           {p.local_mode && (
             <button className="type-btn" aria-pressed={space} onClick={() => choose(true)}>
               <FolderOpen />
-              Файловое пространство
+              {tr('Файловое пространство', 'File workspace')}{' '}
             </button>
           )}
         </div>
         {space && p.local_mode ? (
           task.isSuccess ? (
             <section className="box stack">
-              <h2>Файловое пространство создано</h2>
+              <h2>{tr('Файловое пространство создано', 'File workspace created')}</h2>
               <p>{task.data.server.name}</p>
               <button className="primary" onClick={() => go('/spaces/' + task.data.server.id)}>
-                Открыть папку
+                {tr('Открыть папку', 'Open folder')}{' '}
               </button>
             </section>
           ) : (
@@ -52,37 +62,47 @@ export default function CreateServer() {
               }}
             >
               <p>
-                Локальная папка на компьютере с CommandX. Можно загружать и редактировать файлы. Системная
-                оболочка недоступна.
+                {tr(
+                  'Локальная папка на компьютере с CommandX. Можно загружать и редактировать файлы. Системная оболочка недоступна.',
+                  'A local folder on the computer running CommandX. You can upload and edit files. Shell access is disabled.',
+                )}{' '}
               </p>
               <label>
-                Название пространства
-                <input required name="name" maxLength={120} placeholder="Рабочие файлы" />
+                {tr('Название пространства', 'Workspace name')}{' '}
+                <input
+                  required
+                  name="name"
+                  maxLength={120}
+                  placeholder={tr('Рабочие файлы', 'Project files')}
+                />
               </label>
               {task.isError && <Failure text={errorText(task.error)} />}
               <div className="actions">
                 <button type="button" onClick={() => go('/spaces')}>
-                  Отмена
+                  {tr('Отмена', 'Cancel')}{' '}
                 </button>
                 <button type="submit" className="primary" disabled={task.isPending}>
-                  Создать
+                  {tr('Создать', 'Create')}{' '}
                 </button>
               </div>
             </form>
           )
         ) : (
           <section className="box stack">
-            <h2>Подключение по SSH</h2>
+            <h2>{tr('Подключение по SSH', 'Connect via SSH')}</h2>
             <p>
-              Понадобятся адрес сервера, имя пользователя и пароль или приватный ключ. Для проверки хоста
-              сохраните его публичный ключ в файле <code>known_hosts</code>.
+              {tr(
+                'Понадобятся адрес сервера, имя пользователя и пароль или приватный ключ. Для проверки хоста сохраните его публичный ключ в файле',
+                'You need a host address, username and password or private key. Save the verified public host key in',
+              )}{' '}
+              <code>known_hosts</code>.
             </p>
             {p.local_mode || p.has_active_subscription ? (
               <button className="primary open-form-btn" onClick={() => set(true)}>
-                Ввести данные подключения <ArrowRight />
+                {tr('Ввести данные подключения', 'Enter connection details')} <ArrowRight />
               </button>
             ) : (
-              <button onClick={() => go('/subscriptions')}>Выбрать подписку</button>
+              <button onClick={() => go('/subscriptions')}>{tr('Выбрать подписку', 'Choose plan')}</button>
             )}
           </section>
         )}
