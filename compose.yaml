@@ -1,0 +1,45 @@
+name: commandx-local
+services:
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: commandx
+      POSTGRES_DB: commandx
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?provide .env.compose}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "commandx", "-d", "commandx"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  app:
+    build: .
+    env_file: .env
+    environment:
+      LOCAL_MODE: "true"
+      DEBUG: "false"
+      DATABASE_URL: postgresql://commandx:${POSTGRES_PASSWORD}@database:5432/commandx
+    depends_on:
+      database:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - media:/app/backend/media
+      - files:/app/backend/allocated_servers
+      - logs:/app/logs
+      - ./known_hosts:/app/known_hosts:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/',timeout=4)"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+volumes:
+  database:
+  files:
+  media:
+  logs:

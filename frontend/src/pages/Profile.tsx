@@ -1,0 +1,182 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { ImagePlus, Trash2, ArrowUpRight, ShieldCheck, Server, Wallet, Plus } from 'lucide-react'
+import { useProfile, Title, Loading, Failure, errorText, date } from '../ui'
+import { userApi } from '../api/user'
+import AvatarCropper from '../components/AvatarCropper'
+export default function Profile() {
+  const { data: p, isLoading, refetch } = useProfile(),
+    cache = useQueryClient()
+  const [crop, set] = useState<File | null>(null),
+    [avatar, change] = useState<File | null | undefined>(),
+    [preview, url] = useState(''),
+    [edit, toggle] = useState(false)
+  const task = useMutation({
+    mutationFn: userApi.updateProfile,
+    onSuccess: (data) => {
+      cache.setQueryData(['userProfile'], data)
+      reset()
+    },
+  })
+  function reset() {
+    if (preview) URL.revokeObjectURL(preview)
+    url('')
+    change(undefined)
+    toggle(false)
+  }
+  if (isLoading) return <Loading />
+  if (!p) return <Failure retry={refetch} />
+  const src = avatar === undefined ? p.avatar : preview
+  return (
+    <>
+      <Title title="Профиль" hint="Личные данные и параметры аккаунта" />
+      <div className="account-grid">
+        <form
+          className="box stack"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const f = new FormData(e.currentTarget)
+            task.mutate({ username: String(f.get('username')), email: String(f.get('email')), avatar })
+          }}
+        >
+          <div className="row wrap">
+            <div className="avatar">
+              {src ? <img alt="Аватар" src={src} /> : p.username.slice(0, 2).toUpperCase()}
+            </div>
+            <div>
+              <h2>{p.username}</h2>
+              <p>
+                {p.is_staff ? 'Администратор' : 'Пользователь'} · ID {p.id}
+              </p>
+            </div>
+          </div>
+          {edit && (
+            <div className="row wrap">
+              <label className="btn file-pick">
+                <ImagePlus />
+                Выбрать фото
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (file) set(file)
+                    e.target.value = ''
+                  }}
+                />
+              </label>
+              {src && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    url('')
+                    change(null)
+                  }}
+                >
+                  <Trash2 />
+                  Убрать фото
+                </button>
+              )}
+            </div>
+          )}
+          <label>
+            Имя пользователя
+            <input
+              name="username"
+              required
+              minLength={3}
+              readOnly={!edit}
+              defaultValue={p.username}
+              key={String(edit) + p.username}
+            />
+          </label>
+          <label>
+            Электронная почта
+            <input
+              type="email"
+              name="email"
+              required
+              readOnly={!edit}
+              key={String(edit) + p.email}
+              defaultValue={p.email}
+            />
+          </label>
+          <p>Дата регистрации · {date(p.date_joined)}</p>
+          {task.isError && <Failure text={errorText(task.error)} />}
+          {task.isSuccess && !edit && (
+            <span role="status" className="good">
+              Профиль сохранён
+            </span>
+          )}
+          {edit ? (
+            <div className="row wrap">
+              <button type="submit" disabled={task.isPending} className="primary">
+                Сохранить
+              </button>
+              <button type="button" onClick={reset}>
+                Отмена
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              key="edit"
+              onClick={() => {
+                toggle(true)
+                task.reset()
+              }}
+            >
+              Редактировать профиль
+            </button>
+          )}
+        </form>
+        <div className="stack">
+          <div className="box stack">
+            <span className="eyebrow">
+              <i />
+              {p.local_mode ? 'Локальный режим' : 'Тариф ' + p.subscription_type.toUpperCase()}
+            </span>
+            <Link className="btn primary" to="/servers/create">
+              <Plus />
+              Создать подключение
+            </Link>
+            <Link to="/servers" className="list-link">
+              <Server />
+              Мои серверы
+              <ArrowUpRight />
+            </Link>
+            <Link to="/security" className="list-link">
+              <ShieldCheck />
+              Безопасность и вход
+              <ArrowUpRight />
+            </Link>
+            <Link to="/transactions" className="list-link">
+              <Wallet />
+              История транзакций
+              <ArrowUpRight />
+            </Link>
+          </div>
+          {!p.local_mode && (
+            <div className="box stack">
+              <h2>Баланс · {p.balance} ₽</h2>
+              <Link to="/deposit">Пополнить</Link>
+              <Link to="/subscriptions">Подписки</Link>
+            </div>
+          )}
+        </div>
+      </div>
+      {crop && (
+        <AvatarCropper
+          image={crop}
+          onCancel={() => set(null)}
+          onCrop={(file) => {
+            change(file)
+            url(URL.createObjectURL(file))
+            set(null)
+          }}
+        />
+      )}
+    </>
+  )
+}

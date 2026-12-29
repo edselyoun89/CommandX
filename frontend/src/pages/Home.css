@@ -1,0 +1,270 @@
+.frame {
+  width: min(1200px, 88%);
+  margin: auto;
+}
+.land-head {
+  height: 82px;
+  border-bottom: 1px solid var(--line);
+  gap: 24px;
+}
+.land-head nav {
+  gap: 32px;
+  margin: 0 auto 0 44px;
+}
+.land-head nav > * {
+  color: var(--sub);
+  font-weight: 500;
+}
+.land-head nav > *:hover,
+.enter:hover {
+  color: var(--accent);
+}
+.land-head > .icon {
+  margin-left: auto;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 48% 52%;
+  align-items: center;
+  padding: clamp(35px, 4.7vw, 85px) 0;
+}
+.hero h1 {
+  font-size: clamp(56px, 6.1vw, 88px);
+  letter-spacing: -0.06em;
+  line-height: 1.04;
+  font-weight: 500;
+  margin: 24px 0;
+}
+.hero h1 span,
+.demo pre span {
+  color: var(--accent);
+}
+.hero p {
+  font-size: clamp(17px, 1.35vw, 20px);
+  max-width: 455px;
+  line-height: 1.5;
+  margin: 0 0 34px;
+  text-wrap: pretty;
+}
+.hero .btn {
+  min-height: 48px;
+  padding: 0 20px;
+  font-size: 16px;
+}
+.rack {
+  width: 103%;
+  color: var(--sub);
+  display: block;
+}
+.demo {
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface);
+  scroll-margin-top: 24px;
+}
+.demo-top {
+  padding: 0 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.demo-top .tabs {
+  border: none;
+}
+.demo-top .tabs button {
+  padding: 18px 4px;
+}
+.demo td,
+.demo th {
+  padding: 13px 26px;
+}
+.demo td .text {
+  font-size: 14px;
+}
+.demo .meter > div {
+  width: 78px;
+}
+.demo-content {
+  padding: 24px 30px;
+  min-height: 226px;
+}
+.demo-content select {
+  margin-bottom: 20px;
+}
+.demo-content > .row {
+  gap: 36px;
+}
+.demo-content pre {
+  margin: 0;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.protection {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 40px;
+  padding: 100px 0;
+}
+.protection h2 {
+  font-size: clamp(30px, 3vw, 48px);
+  letter-spacing: -0.04em;
+  margin-top: 18px;
+}
+.protection article {
+  display: flex;
+  gap: 20px;
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+}
+.protection article svg {
+  color: var(--accent);
+  margin-top: 4px;
+  width: 21px;
+  height: 21px;
+}
+.protection h3 {
+  font-size: 19px;
+}
+.protection p {
+  margin: 6px 0 0;
+  max-width: 480px;
+}
+.landing footer {
+  padding: 32px 0;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 1000px) {
+  .frame {
+    width: 92%;
+  }
+  .land-head {
+    gap: 16px;
+  }
+  .land-head nav {
+    gap: 18px;
+    margin-left: 12px;
+  }
+  .hero h1 {
+    font-size: 5.9vw;
+  }
+  .hero .btn {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  .demo td,
+  .demo th {
+    padding: 10px 14px;
+  }
+  .demo .meter > div {
+    width: 42px;
+  }
+}
+@media (max-width: 820px) {
+  .land-head nav {
+    display: none;
+  }
+  .land-head {
+    height: 68px;
+  }
+  .demo-top {
+    padding: 0 14px;
+  }
+  .demo-top .tabs {
+    gap: 14px;
+  }
+  .demo .caption {
+    padding: 8px 0;
+  }
+  .hero {
+    grid-template-columns: 52% 48%;
+  }
+  .hero .btn {
+    padding: 0 8px;
+  }
+  .hero p {
+    font-size: 16px;
+  }
+  .hero .row {
+    gap: 4px;
+  }
+}
+@media (max-width: 680px) {
+  .frame {
+    width: 90%;
+  }
+  .hero,
+  .protection {
+    display: block;
+  }
+  .hero {
+    padding: 46px 0 14px;
+  }
+  .hero h1 {
+    font-size: clamp(45px, 11vw, 64px);
+    margin: 18px 0;
+  }
+  .hero p {
+    margin-bottom: 24px;
+  }
+  .hero .btn {
+    padding: 0 12px;
+  }
+  .rack {
+    width: 96%;
+    margin: 24px auto 0;
+  }
+  .land-head {
+    gap: 10px;
+  }
+  .land-head .btn {
+    display: none;
+  }
+  .land-head .brand,
+  .landing footer .brand {
+    font-size: 19px;
+  }
+  .hero .row {
+    gap: 8px;
+  }
+  .demo .tabs {
+    width: 100%;
+    gap: 16px;
+  }
+  .demo .tabs svg {
+    display: none;
+  }
+  .demo .tabs button {
+    font-size: 13px;
+    padding: 14px 0;
+  }
+  .demo .caption {
+    order: -1;
+  }
+  .demo td:nth-child(n + 3):not(:last-child),
+  .demo th:nth-child(n + 3):not(:last-child) {
+    display: none;
+  }
+  .demo td,
+  .demo th {
+    padding: 10px 7px;
+  }
+  .demo td .text,
+  .demo .state {
+    font-size: 12px;
+  }
+  .demo td .text svg {
+    display: none;
+  }
+  .protection {
+    padding: 60px 0;
+  }
+  .protection h2 {
+    margin-bottom: 30px;
+  }
+  .demo-content {
+    padding: 12px;
+  }
+  .demo-content > .row {
+    gap: 18px;
+  }
+}

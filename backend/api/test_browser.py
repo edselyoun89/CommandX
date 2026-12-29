@@ -1,0 +1,147 @@
+"""Optional smoke test against an isolated database and an ephemeral browser profile."""
+
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from django.test import LiveServerTestCase, override_settings
+
+
+@unittest.skipUnless(os.getenv('BROWSER_TEST') == '1', 'Run with BROWSER_TEST=1 after npm run build')
+class BrowserSmoke(LiveServerTestCase):
+    def test_workspace(self):
+        from playwright.sync_api import sync_playwright
+
+        with (
+            tempfile.TemporaryDirectory() as root,
+            override_settings(ALLOCATED_SERVERS_ROOT=Path(root)),
+            sync_playwright() as driver,
+        ):
+            browser = driver.chromium.launch(
+                channel=os.getenv('BROWSER_CHANNEL', 'chrome'), headless=True
+            )
+            page = browser.new_page()
+            page.set_default_timeout(6500)
+            errors = []
+            page.on(
+                'response',
+                lambda response: (
+                    errors.append(str(response.status) + ' ' + response.url)
+                    if response.status >= 500
+                    else None
+                ),
+            )
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.route(
+                '**/*',
+                lambda route: (
+                    route.continue_()
+                    if route.request.url.startswith(self.live_server_url + '/')
+                    else route.abort()
+                ),
+            )
+            def inspect_layout(route):
+                page.goto(self.live_server_url + route)
+                page.locator('h1, [role=alert]').first.wait_for()
+                page.evaluate('document.fonts.ready')
+                page.wait_for_timeout(160)
+                for w, h in [
+                    (1024, 768),
+                    (1366, 768), (1440, 900), (1920, 1080), (2560, 1440)
+                ]:
+                    page.set_viewport_size({'width': w, 'height': h})
+                    if page.evaluate('document.documentElement.scrollWidth > innerWidth + 2'):
+                        errors.append(f'overflow: {route} {w}')
+                    if os.getenv('CAPTURE_UI') and w == 1440:
+                        name = route.replace('/', '-') or 'home'
+                        folder = Path(__file__).resolve().parents[2] / 'logs'
+                        folder.mkdir(exist_ok=True)
+                        page.screenshot(path=folder / f'ui{name}-{w}.png')
+                page.set_viewport_size({'width': 1366, 'height': 768})
+
+            try:
+                inspect_layout('/')
+                inspect_layout('/login')
+                inspect_layout('/register')
+                for field, value in [
+                    ('username', 'smoketest'),
+                    ('email', 'smoke@example.org'),
+                    ('password', 'Px!7198Snow'),
+                    ('password_confirm', 'Px!7198Snow'),
+                ]:
+                    page.fill('#' + field, value)
+                page.click('button[type=submit]')
+                page.wait_for_url('**/profile')
+                page.get_by_role('link', name='Мои серверы', exact=True).last.click()
+                page.locator('.dashboard-header button').click()
+                page.locator('.type-btn').nth(1).click()
+                page.locator('.allocated-server-form input').fill('Рабочая папка')
+                page.click('.allocated-server-form button[type=submit]')
+                page.get_by_text('Файловое пространство создано', exact=True).wait_for()
+                page.goto(self.live_server_url + '/servers')
+                page.locator('.server-card.allocated .btn-secondary').click()
+                page.wait_for_url('**/spaces/*')
+                page.get_by_text('README.txt', exact=True).first.wait_for()
+                page.get_by_role('button', name='Файл', exact=True).click()
+                page.fill('dialog input[name=name]', 'тест 01.txt')
+                page.get_by_role('button', name='Создать', exact=True).click()
+                page.get_by_text('тест 01.txt', exact=True).click()
+                page.fill('dialog textarea', 'Привет, CommandX')
+                page.get_by_role('button', name='Сохранить', exact=True).click()
+                page.get_by_text('Файл сохранён').wait_for()
+                page.get_by_text('тест 01.txt', exact=True).click()
+                self.assertEqual(page.input_value('dialog textarea'), 'Привет, CommandX')
+                page.keyboard.press('Escape')
+                page.get_by_label('Выбрать тест 01.txt').check()
+                page.once('dialog', lambda d: d.accept())
+                page.get_by_role('button', name='Удалить · 1').click()
+                page.get_by_text('тест 01.txt', exact=True).wait_for(state='hidden')
+                page.goto(self.live_server_url + '/servers/create')
+                page.click('.open-form-btn')
+                for i, value in enumerate(
+                    ['SSH demo', 'demo.example.org', '22', 'operator', 'offline-only']
+                ):
+                    page.locator('.server-form input').nth(i).fill(value)
+                page.click('.server-form button[type=submit]')
+                page.wait_for_url('**/servers')
+                page.locator('.server-card:not(.allocated)').get_by_role(
+                    'button', name='Открыть'
+                ).click()
+                page.wait_for_url('**/servers/*')
+                page.locator('.console-input-form').wait_for()
+                page.click('.test-btn')
+                page.get_by_text('Добавьте проверенный ключ сервера', exact=False).first.wait_for()
+                page.goto(self.live_server_url + '/spaces/1')
+                page.get_by_text('README.txt', exact=True).first.wait_for()
+                page.goto(self.live_server_url + '/security')
+                page.get_by_role('button', name='Настроить').first.click()
+                page.fill('input[type=password]', 'Px!7198Snow')
+                page.click('button[type=submit]')
+                page.locator('.security-page code').wait_for()
+                self.assertTrue(page.locator('.security-page img').evaluate('el => el.naturalWidth > 0'))
+                for route in [
+                    '/security', '/', '/profile', '/servers', '/servers/create',
+                    '/subscriptions', '/transactions', '/deposit', '/admin',
+                    '/overview', '/activity', '/monitoring', '/spaces', '/spaces/1', '/servers/1',
+                ]:
+                    inspect_layout(route)
+                page.goto(self.live_server_url + '/profile')
+                page.locator('.account-grid').wait_for()
+                page.keyboard.press('Control+k')
+                page.fill('dialog input[type=search]', 'SSH demo')
+                page.keyboard.press('Enter')
+                page.locator('.console-input-form').wait_for()
+                page.locator('.profile-menu-toggle:visible').click()
+                page.locator('.menu-item-danger').click()
+                page.wait_for_url('**/login')
+                page.fill('#username', 'smoketest')
+                page.fill('#password', 'Px!7198Snow')
+                page.click('button[type=submit]')
+                page.wait_for_url('**/profile')
+                self.assertEqual(errors, [])
+            except Exception:
+                print(page.url, page.locator('body').inner_text()[:420], errors)
+                raise
+            finally:
+                browser.close()
