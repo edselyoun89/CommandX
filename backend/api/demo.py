@@ -12,6 +12,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .allocated_server_utils import normalize_path
 from .models import AllocatedServer, DemoAccount, DemoEntry
 
 PLANS = {
@@ -27,6 +28,21 @@ SIZES = {
 IMAGES = ('Ubuntu 24.04 LTS', 'Debian 12', 'AlmaLinux 9')
 REGIONS = ('msk', 'spb', 'ams')
 PERIOD = timedelta(days=30)
+
+
+def create_example(server, english):
+    # This optional sample must never replace a file supplied by the user.
+    try:
+        path = normalize_path(server, '~/hello.txt')
+        with path.open('x', encoding='utf-8') as stream:
+            stream.write(f'CommandX · {server.name}\n')
+            stream.write(
+                'Open hello.txt in Files, change this line and run cat hello.txt again.\n'
+                if english
+                else 'Откройте hello.txt в разделе «Файлы», измените эту строку и снова выполните cat hello.txt.\n'
+            )
+    except FileExistsError:
+        pass
 
 
 class Conflict(APIException):
@@ -177,6 +193,8 @@ class Demo(APIView):
                 expires_at=now + PERIOD,
             )
             focus = created.pk
+            english = request.headers.get('Accept-Language', '').lower().startswith('en')
+            transaction.on_commit(lambda: create_example(created, english), robust=True)
         else:
             server = servers.filter(pk=data['server']).first()
             if not server:

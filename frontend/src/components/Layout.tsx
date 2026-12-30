@@ -1,3 +1,4 @@
+import { useDemo, states } from '../api/demo'
 import { tr } from '../locale'
 import { useEffect, useState } from 'react'
 import { Outlet, Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
@@ -35,6 +36,7 @@ export default function Layout() {
     [panel, set] = useState(''),
     [q, search] = useState(''),
     [idx, focus] = useState(0)
+  const { data: demo } = useDemo(!!profile?.local_mode && panel === 'search')
   const nav = [
     { to: '/overview', label: tr('Обзор', 'Overview'), icon: LayoutDashboard },
     { to: '/servers', label: tr('Мои серверы', 'My servers'), icon: Server },
@@ -82,9 +84,19 @@ export default function Layout() {
     return () => window.removeEventListener('keydown', key)
   }, [])
   const results = [
+    ...(profile?.local_mode
+      ? (demo?.servers || []).map((s) => ({
+          to: '/cloud/' + s.id,
+          label: s.name + ' · ' + tr('Демо', 'Demo') + ' · ' + states[s.status],
+          icon: Cloud,
+        }))
+      : []),
     ...servers.map((s) => ({ to: '/servers/' + s.id, label: s.name + ' · ' + s.host, icon: Server })),
     ...spaces.map((s) => ({ to: '/spaces/' + s.id, label: s.name, icon: FolderOpen })),
     { to: '/servers/create', label: tr('Создать подключение', 'New connection'), icon: Server },
+    ...(profile?.local_mode
+      ? [{ to: '/cloud/new', label: tr('Арендовать демо-сервер', 'Rent demo server'), icon: Cloud }]
+      : []),
     ...nav,
   ].filter((x) => x.label.toLowerCase().includes(q.toLowerCase().trim()))
   const links = (

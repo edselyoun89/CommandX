@@ -39,6 +39,26 @@ class RentalTests(APITestCase):
             self.data = response.data
         return response
 
+    def test_sample_respects_checkout_and_user_edits(self):
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            self.request(409, expected_cost=0, **self.order)
+        self.assertEqual(len(callbacks), 0)
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            self.request(**self.order)
+        base = f"/api/servers/allocated/{self.data['focus']}/"
+
+        def cat():
+            return self.client.post(base + 'exec/', {'command': 'cat hello.txt'}, format='json').data[
+                'stdout'
+            ]
+
+        self.assertIn('bot-01', cat())
+        self.client.post(
+            base + 'write_file/', {'file_path': '~/hello.txt', 'content': 'project/data'}, format='json'
+        )
+        callbacks[0]()
+        self.assertEqual(cat(), 'project/data')
+
     def test_isolation_and_replay(self):
         self.request(**self.order)
         self.assertEqual(self.data['balance'], 1250)

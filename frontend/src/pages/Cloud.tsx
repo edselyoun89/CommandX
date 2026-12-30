@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, useEffect } from 'react'
-import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
-import { Link, useParams, useNavigate } from 'react-router-dom'
+import { useQueryClient, useMutation } from '@tanstack/react-query'
+import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,46 +12,16 @@ import {
   RotateCw,
   Archive,
   Check,
-  HardDrive,
   Wallet,
 } from 'lucide-react'
 import axios from 'axios'
 import api from '../api/client'
 import { tr as t, locale } from '../locale'
 import { Title, Loading, Failure, Empty, Modal, useProfile, date, errorText } from '../ui'
-import './Cloud.css'
+import { useDemo, demoKey, type Account, type Rental, states, cities, spec } from '../api/demo'
+import RentalList, { Indicator } from '../components/RentalList'
 const Console = lazy(() => import('../components/Console'))
 const Files = lazy(() => import('../components/FileManager'))
-type Size = { cpu: number; ram: number; disk: number; price: number; cost: number }
-type Rental = {
-  id: number
-  name: string
-  status: 'running' | 'stopped' | 'expired'
-  image: string
-  region: string
-  expires: string
-  size: string
-}
-type Account = {
-  version: number
-  balance: number
-  plan: string
-  until: string | null
-  plans: Record<string, { limit: number; price: number; discount: number }>
-  sizes: Record<string, Size>
-  images: string[]
-  regions: string[]
-  servers: Rental[]
-  focus?: number
-  entries: {
-    id: number
-    action: string
-    target: string
-    delta: number
-    balance: number
-    created_at: string
-  }[]
-}
 type Request = {
   action: string
   server?: number
@@ -63,16 +33,6 @@ type Request = {
 }
 type Ask = (req: Request, cost: number, title: string) => void
 const amount = (n: number) => n.toLocaleString(locale) + ' CR'
-const cities: Record<string, string> = {
-  msk: t('Москва', 'Moscow'),
-  spb: t('Санкт-Петербург', 'Saint Petersburg'),
-  ams: t('Амстердам', 'Amsterdam'),
-}
-const states = {
-  running: t('Работает', 'Running'),
-  stopped: t('Остановлен', 'Stopped'),
-  expired: t('Срок истёк', 'Expired'),
-}
 const actions: Record<string, string> = {
   welcome: t('Стартовый баланс', 'Starter credits'),
   rent: t('Аренда', 'Rental'),
@@ -96,17 +56,7 @@ const errors: Record<string, string> = {
   active_plan: t('Дождитесь окончания действующего тарифа.', 'Wait for the current plan to expire.'),
   state: t('Статус сервера изменился.', 'Server status changed.'),
 }
-const spec = (s: Size) => s.cpu + ' vCPU · ' + s.ram + ' GB RAM · ' + s.disk + ' GB SSD'
 const interval = t('30 дней', '30 days')
-function Indicator({ item }: { item: Rental }) {
-  return (
-    <span
-      className={'state ' + (item.status === 'running' ? 'good' : item.status === 'expired' ? 'bad' : '')}
-    >
-      {states[item.status]}
-    </span>
-  )
-}
 function Setup({ d, ask }: { d: Account; ask: Ask }) {
   const [draft] = useState(() => new URLSearchParams(sessionStorage.getItem('cx-draft') || ''))
   const [size, pick] = useState(Object.keys(d.sizes).find((k) => k === draft.get('size')) || 'app'),
@@ -295,7 +245,9 @@ function Plans({ d, ask }: { d: Account; ask: Ask }) {
   )
 }
 function Server({ s, d, ask }: { s: Rental; d: Account; ask: Ask }) {
-  const [files, change] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const files = params.get('tab') === 'files'
+  const change = (open: boolean) => setParams(open ? { tab: 'files' } : {}, { replace: true })
   const on = s.status === 'running'
   return (
     <div className="stack">
@@ -338,14 +290,6 @@ function Server({ s, d, ask }: { s: Rental; d: Account; ask: Ask }) {
               {t('Файлы', 'Files')}
             </button>
           </div>
-          {!files && (
-            <p>
-              {t(
-                'Демо-консоль · pwd показывает путь, ls — список файлов, cat имя_файла — содержимое.',
-                'Demo console · pwd shows the path, ls lists files, cat filename displays text.',
-              )}
-            </p>
-          )}
           <Suspense fallback={<Loading />}>
             {files ? (
               <Files serverId={s.id} serverType="allocated" />
@@ -399,23 +343,15 @@ export default function Cloud({ mode = 'servers' }: { mode?: 'servers' | 'plans'
     cache = useQueryClient(),
     go = useNavigate()
   const p = useProfile()
-  const {
-    data: d,
-    isError,
-    refetch,
-  } = useQuery({
-    queryKey: ['demo'],
-    queryFn: async () => (await api.get<Account>('/demo/')).data,
-    enabled: !!p.data?.local_mode,
-    refetchInterval: 60000,
-  })
+  const { data: d, isError, refetch } = useDemo(!!p.data?.local_mode, true)
   const [pending, confirm] = useState<{ req: Request; cost: number; title: string; version: number }>()
   const task = useMutation({
+    onMutate: () => cache.cancelQueries({ queryKey: demoKey }),
     mutationFn: async (order: NonNullable<typeof pending>) =>
       (await api.post<Account>('/demo/', { version: order.version, expected_cost: order.cost, ...order.req }))
         .data,
     onSuccess: (next, order) => {
-      cache.setQueryData(['demo'], next)
+      cache.setQueryData(demoKey, next)
       confirm(undefined)
       if (next.focus) {
         sessionStorage.removeItem('cx-draft')
@@ -536,22 +472,7 @@ export default function Cloud({ mode = 'servers' }: { mode?: 'servers' | 'plans'
           </Link>
         </Empty>
       ) : (
-        <div className="ledger">
-          {d.servers.map((item) => (
-            <Link className="rental-row row wrap" key={item.id} to={'/cloud/' + item.id}>
-              <HardDrive />
-              <div>
-                <strong>{item.name}</strong>
-                <small>
-                  {item.image} · {cities[item.region]} · {spec(d.sizes[item.size])}
-                </small>
-              </div>
-              <Indicator item={item} />
-              <small>{date(item.expires)}</small>
-              <ArrowRight />
-            </Link>
-          ))}
-        </div>
+        <RentalList d={d} />
       )}
       {task.isSuccess && !pending && (
         <p className="good" role="status">

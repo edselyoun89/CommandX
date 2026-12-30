@@ -1,3 +1,5 @@
+import { useDemo } from '../api/demo'
+import RentalList from '../components/RentalList'
 import { tr, locale } from '../locale'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -106,6 +108,7 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
     local = useSpaces(!!profile.data?.local_mode),
     cache = useQueryClient(),
     go = useNavigate()
+  const demo = useDemo(!!profile.data?.local_mode && (mode === 'overview' || mode === 'servers'), true)
   const [q, search] = useState(''),
     [kind, filter] = useState('all'),
     [order, sort] = useState(1),
@@ -196,10 +199,17 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
         )}
       </header>
       {(overview || mode === 'servers') && profile.data?.local_mode && (
-        <Link className="rental-link row spread" to="/cloud">
-          <span>{tr('Арендованные серверы · демо', 'Rented servers · demo')}</span>
-          <ChevronRight />
-        </Link>
+        <section className="rental-summary">
+          <Link className="rental-link row spread" to="/cloud">
+            <span>{tr('Арендованные серверы · демо', 'Rented servers · demo')}</span>
+            <ChevronRight />
+          </Link>
+          {demo.isError ? (
+            <Failure retry={demo.refetch} />
+          ) : demo.data?.servers.length ? (
+            <RentalList d={demo.data} />
+          ) : null}
+        </section>
       )}
       {overview && (
         <div className="counts">
@@ -350,7 +360,7 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
               ? tr('Совпадений нет', 'No matches')
               : spaces
                 ? tr('Нет файловых пространств', 'No file workspaces')
-                : tr('Пока нет серверов', 'No servers yet')
+                : tr('Пока нет SSH-подключений', 'No SSH connections yet')
           }
           hint={
             all.length

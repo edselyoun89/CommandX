@@ -1,6 +1,6 @@
 import { tr } from '../locale'
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { paymentApi } from '../api/payment'
 import { serversApi } from '../api/servers'
 import { sanitizeError } from '../utils/sanitizeError'
@@ -24,6 +24,19 @@ const CONSOLE_ACTIVITY_PREFIX = 'console_activity_'
 const INACTIVITY_TIMEOUT = 60 * 60 * 1000 // 1 час в миллисекундах
 
 export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) {
+  const demo = serverType === 'allocated'
+  const sample = useQuery({
+    queryKey: ['demo-example', serverId],
+    enabled: demo,
+    retry: false,
+    queryFn: async () => {
+      const result = await paymentApi.allocatedServerListDirectory(serverId, '~')
+      return (
+        result.code === 0 &&
+        result.stdout.split('\n').some((line) => line.startsWith('-') && line.endsWith(' hello.txt'))
+      )
+    },
+  })
   const [command, setCommand] = useState('')
   const [history, setHistory] = useState<Array<ConsoleHistoryItem>>([])
   const [commandHistory, setCommandHistory] = useState<string[]>([]) // История только команд для навигации
@@ -38,7 +51,9 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
   const saveHistory = (newHistory: Array<ConsoleHistoryItem>) => {
     const storageKey = `${CONSOLE_STORAGE_PREFIX}${serverId}_${serverType}`
     try {
-      sessionStorage.setItem(storageKey, JSON.stringify(newHistory))
+      // File content belongs in the open console only, never in the browser's saved history.
+      const saved = demo ? newHistory.filter((row) => /^\s*(pwd|ls)(?:\s|$)/.test(row.command)) : newHistory
+      sessionStorage.setItem(storageKey, JSON.stringify(saved))
       // Обновляем время последней активности
       const activityKey = `${CONSOLE_ACTIVITY_PREFIX}${serverId}_${serverType}`
       sessionStorage.setItem(activityKey, Date.now().toString())
@@ -253,7 +268,7 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
       const commandDirectory = data.directory || currentDirectory
       const newHistoryItem: ConsoleHistoryItem = {
         command,
-        output: isCdCommand || !data.stdout ? '' : sanitizeError(data.stdout),
+        output: isCdCommand || !data.stdout ? '' : demo ? data.stdout : sanitizeError(data.stdout),
         error: data.stderr
           ? sanitizeError(data.stderr)
           : data.success
@@ -286,7 +301,7 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
         inputRef.current?.focus()
       }, 0)
     },
-    onError: (error: any) => {
+    onError: (error: any, command) => {
       const errorMessage = sanitizeError(
         error?.response?.data?.error ||
           error?.message ||
@@ -418,16 +433,47 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
           </button>
         </div>
       </div>
+      {demo && (
+        <div className="demo-commands row wrap">
+          {[
+            ['pwd', tr('Путь', 'Path')],
+            ['ls', tr('Файлы', 'List files')],
+            ...(sample.data ? [['cat hello.txt', tr('Прочитать пример', 'Read example')]] : []),
+          ].map(([cmd, label]) => (
+            <button
+              type="button"
+              key={cmd}
+              disabled={execMutation.isPending || !!command.trim()}
+              onClick={() => {
+                filter('')
+                execMutation.mutate(cmd)
+              }}
+            >
+              <code>{cmd}</code>
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div ref={outputRef} className="console-output" style={{ fontSize: font }} role="log">
         {!history.length ? (
           <div className="stack">
             <Terminal />
-            <p>
-              {tr(
-                'Введите команду и нажмите Enter. Стрелки ↑ и ↓ открывают историю.',
-                'Type a command and press Enter. Use ↑ and ↓ for history.',
-              )}
-            </p>
+            {demo ? (
+              <p>
+                {tr(
+                  'Нажмите команду выше или введите свою. Доступны pwd, ls и cat. Команды работают только с файлами этой аренды.',
+                  'Try a command above or type your own. Only pwd, ls and cat are available, scoped to this rental.',
+                )}
+              </p>
+            ) : (
+              <p>
+                {tr(
+                  'Введите команду и нажмите Enter. Стрелки ↑ и ↓ открывают историю.',
+                  'Type a command and press Enter. Use ↑ and ↓ for history.',
+                )}
+              </p>
+            )}
             <small>
               {tr(
                 'Команды выполняются по отдельности. История сохраняется в этой вкладке. Не вводите секреты.',
