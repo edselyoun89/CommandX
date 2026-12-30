@@ -65,7 +65,16 @@ class BrowserSmoke(LiveServerTestCase):
                     if (
                         os.getenv('CAPTURE_UI')
                         and w in (390, 1440)
-                        and route in ('/', '/cloud/new', '/cloud/2', '/subscriptions', '/profile')
+                        and route
+                        in (
+                            '/billing',
+                            '/billing/vps',
+                            '/',
+                            '/cloud/new',
+                            '/cloud/2',
+                            '/subscriptions',
+                            '/profile',
+                        )
                     ):
                         name = route.replace('/', '-') + '-' + page.locator('html').get_attribute('lang')
                         folder = Path(__file__).resolve().parents[2] / 'logs'
@@ -191,6 +200,8 @@ class BrowserSmoke(LiveServerTestCase):
                     '/servers',
                     '/servers/create',
                     '/subscriptions',
+                    '/billing',
+                    '/billing/vps',
                     '/transactions',
                     '/deposit',
                     '/admin',
@@ -253,3 +264,67 @@ class BrowserSmoke(LiveServerTestCase):
                 raise
             finally:
                 browser.close()
+
+    def test_checkout(self):
+        # Exercise the hosted UI without external traffic, card data or real entitlements.
+        from unittest.mock import patch
+
+        from django.contrib.auth import get_user_model
+
+        from .models import CheckoutOrder
+
+        get_user_model().objects.create_user(
+            username='client', password='TestForShop-692', is_staff=True
+        )
+        from playwright.sync_api import sync_playwright
+
+        def confirmed(order):
+            return {
+                'id': 'browser-payment',
+                'test': True,
+                'status': 'succeeded',
+                'paid': True,
+                'recipient': {'account_id': '123'},
+                'metadata': {'order_id': str(order.pk)},
+                'amount': {'value': '200.00', 'currency': 'RUB'},
+            }
+
+        with (
+            sync_playwright() as driver,
+            override_settings(
+                LOCAL_MODE=False,
+                YOOKASSA_MODE='test',
+                YOOKASSA_SHOP_ID='123',
+                YOOKASSA_SECRET='test_browser',
+                CHECKOUT_ORIGIN='https://panel.example.org',
+            ),
+            patch('api.yookassa.request', side_effect=confirmed),
+        ):
+            browser = driver.chromium.launch(
+                channel=os.getenv('BROWSER_CHANNEL', 'chrome'), headless=True
+            )
+            page = browser.new_page()
+            page.set_default_timeout(6000)
+            page.route(
+                '**/*',
+                lambda route: (
+                    route.continue_()
+                    if route.request.url.startswith(self.live_server_url + '/')
+                    else route.abort()
+                ),
+            )
+            page.goto(self.live_server_url + '/login')
+            page.fill('#username', 'client')
+            page.fill('#password', 'TestForShop-692')
+            page.click('button[type=submit]')
+            page.wait_for_url('**/profile')
+            page.goto(self.live_server_url + '/subscriptions')
+            page.locator('.billing-page .plan-list .primary').click()
+            page.locator('dialog input[type=checkbox]').check()
+            page.locator('dialog button.primary').click()
+            page.get_by_text('TEST · Оплачен').wait_for()
+
+            page.goto(self.live_server_url + '/cloud')
+            page.get_by_text('Выбрать PRO или PLUS').wait_for()
+            browser.close()
+        self.assertEqual(CheckoutOrder.objects.get().state, 'paid')

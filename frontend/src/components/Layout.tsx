@@ -43,7 +43,7 @@ export default function Layout() {
     ...(profile?.local_mode ? [{ to: '/spaces', label: tr('Файлы', 'Files'), icon: FolderOpen }] : []),
     ...(profile?.local_mode
       ? [{ to: '/cloud', label: tr('Аренда · демо', 'Rentals · demo'), icon: Cloud }]
-      : []),
+      : [{ to: '/cloud', label: tr('Аренда VPS', 'VPS rentals'), icon: Cloud }]),
     { to: '/monitoring', label: tr('Мониторинг', 'Monitoring'), icon: Activity },
     { to: '/activity', label: tr('Журнал действий', 'Activity log'), icon: History },
     { to: '/profile', label: tr('Профиль', 'Profile'), icon: UserRound },

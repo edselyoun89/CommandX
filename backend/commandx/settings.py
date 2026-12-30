@@ -146,7 +146,13 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
     'DEFAULT_THROTTLE_CLASSES': ['rest_framework.throttling.ScopedRateThrottle'],
-    'DEFAULT_THROTTLE_RATES': {'login': '15/min', 'register': '10/hour', 'ai': '10/min'},
+    'DEFAULT_THROTTLE_RATES': {
+        'login': '15/min',
+        'register': '10/hour',
+        'ai': '10/min',
+        'checkout': '12/min',
+        'notice': '180/min',
+    },
     'NUM_PROXIES': 0,
 }
 
@@ -182,3 +188,13 @@ LOGGING = {
 if os.environ.get('BROWSER_TEST') == '1' and DATABASES['default']['ENGINE'].endswith('sqlite3'):
     # LiveServerTestCase uses parallel HTTP connections. Do not share a single in-memory SQLite connection.
     DATABASES['default']['TEST'] = {'NAME': str(BASE_DIR / f'test-{os.getpid()}.sqlite3')}
+
+YOOKASSA_MODE = os.getenv('YOOKASSA_MODE', 'off')
+YOOKASSA_SHOP_ID = os.getenv('YOOKASSA_SHOP_ID', '')
+YOOKASSA_SECRET = os.getenv('YOOKASSA_SECRET', '')
+CHECKOUT_ORIGIN = os.getenv('CHECKOUT_ORIGIN', '').rstrip('/')
+
+TIMEWEB_TOKEN = os.getenv('TIMEWEB_TOKEN', '')
+VPS_CATALOG = os.getenv('VPS_CATALOG', '[]')
+VPS_SALES = os.getenv('VPS_SALES') == 'true'
+VPS_APPROVED_USERS = os.getenv('VPS_APPROVED_USERS', '').split(',')

@@ -159,13 +159,13 @@ class ProductTests(APITestCase):
 
     @override_settings(LOCAL_MODE=False)
     def test_hosted_entitlements(self):
-        self.assertEqual(
-            self.post(
+        for i in range(3):
+            response = self.post(
                 'servers/',
-                dict(name='Node', host='node.example.org', username='reader', password='Test'),
-            ).status_code,
-            403,
-        )
+                dict(name=f'Node {i}', host='node.example.org', username='reader', password='Test'),
+            )
+            self.assertEqual(response.status_code, 201 if i < 2 else 403)
+        self.assertEqual(Server.objects.filter(created_by=self.user).count(), 2)
 
     @patch.dict(os.environ, {'OPENAI_API_KEY': ''})
     def test_assistant_offline(self):

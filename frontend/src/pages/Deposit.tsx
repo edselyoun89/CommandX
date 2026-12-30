@@ -13,10 +13,11 @@ export default function Deposit() {
       <div className="box stack">
         <p>
           {tr(
-            'Онлайн-платежи пока не подключены. Баланс может изменить администратор.',
-            'Online payments are unavailable. An administrator can adjust the balance.',
+            'Подписки и аренда оплачиваются напрямую, без пополнения баланса.',
+            'Pay directly for your plan or VPS without topping up a balance.',
           )}
         </p>
+        <Link to="/subscriptions">{tr('Подписки', 'Plans')}</Link>
         <Link className="orange" to="/transactions">
           {tr('История операций', 'Transaction history')}{' '}
         </Link>

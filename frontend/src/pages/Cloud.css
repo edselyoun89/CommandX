@@ -293,3 +293,28 @@
     height: max(450px, 68dvh);
   }
 }
+
+.billing-page .bill-price {
+  font-size: clamp(28px, 3vw, 40px);
+  font-weight: 550;
+  letter-spacing: -0.04em;
+}
+.billing-page .plan-list .btn {
+  margin-top: auto;
+}
+.billing-page .box {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.billing-page .box code {
+  display: block;
+  margin-top: 8px;
+}
+.billing-page input[type='checkbox'] {
+  width: 18px;
+  min-height: 18px;
+  accent-color: var(--accent);
+}
+.billing-page .plan-list p {
+  line-height: 1.55;
+}

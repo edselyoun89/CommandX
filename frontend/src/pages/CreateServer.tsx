@@ -97,12 +97,12 @@ export default function CreateServer() {
               )}{' '}
               <code>known_hosts</code>.
             </p>
-            {p.local_mode || p.has_active_subscription ? (
-              <button className="primary open-form-btn" onClick={() => set(true)}>
-                {tr('Ввести данные подключения', 'Enter connection details')} <ArrowRight />
-              </button>
-            ) : (
-              <button onClick={() => go('/subscriptions')}>{tr('Выбрать подписку', 'Choose plan')}</button>
+
+            <button className="primary open-form-btn" onClick={() => set(true)}>
+              {tr('Ввести данные подключения', 'Enter connection details')} <ArrowRight />
+            </button>
+            {!p.local_mode && (
+              <button onClick={() => go('/cloud')}>{tr('Арендовать VPS', 'Rent a VPS')}</button>
             )}
           </section>
         )}

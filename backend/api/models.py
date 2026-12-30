@@ -1,3 +1,5 @@
+import uuid
+
 from django.contrib.auth import get_user_model
 from django.db import models
 from django.db.models.signals import post_save
@@ -110,6 +112,7 @@ class Transaction(models.Model):
 
     TRANSACTION_TYPES = [
         ('deposit', 'Пополнение'),
+        ('vps', 'Аренда VPS'),
         ('subscription_pro', 'Покупка PRO'),
         ('subscription_plus', 'Покупка PLUS'),
         ('admin_grant', 'Выдача админом'),
@@ -236,3 +239,45 @@ class DemoEntry(models.Model):
     delta = models.IntegerField()
     balance = models.PositiveIntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class CheckoutOrder(models.Model):
+    """Provider reference and an immutable quote. No payment credentials or card data."""
+
+    class State(models.TextChoices):
+        PENDING = 'pending'
+        PAID = 'paid'
+        CANCELED = 'canceled'
+        REVIEW = 'review'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name='checkout_orders')
+    plan = models.CharField(max_length=8)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    currency = models.CharField(max_length=3, default='RUB')
+    # VPS orders hold one reserved public IP from the operator's pool until explicitly released.
+    slot = models.CharField(max_length=80, unique=True, null=True)
+    spec = models.JSONField(default=dict)
+    renewal_of = models.ForeignKey('self', on_delete=models.PROTECT, null=True)
+    server_id = models.PositiveBigIntegerField(unique=True, null=True)
+    machine = models.CharField(max_length=18, blank=True, default='')
+    address = models.GenericIPAddressField(null=True)
+    expires_at = models.DateTimeField(null=True)
+    merchant = models.CharField(max_length=100)
+    sandbox = models.BooleanField()
+    refund_review = models.BooleanField(default=False)
+    payment_id = models.CharField(max_length=100, unique=True, null=True)
+    state = models.CharField(max_length=12, choices=State.choices, default=State.PENDING)
+    entry = models.OneToOneField(Transaction, on_delete=models.PROTECT, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user'],
+                condition=models.Q(state__in=['pending', 'review']),
+                name='one_open_checkout_per_user',
+            ),
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name='positive_checkout_amount'),
+        ]

@@ -19,3 +19,8 @@
 
 !frontend/public/
 !frontend/public/**
+
+!backend/api/management/
+!backend/api/management/*.py
+!backend/api/management/commands/
+!backend/api/management/commands/*.py

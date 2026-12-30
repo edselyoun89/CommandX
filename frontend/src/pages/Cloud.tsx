@@ -1,3 +1,4 @@
+import Billing from './Billing'
 import { lazy, Suspense, useState, useEffect } from 'react'
 import { useQueryClient, useMutation } from '@tanstack/react-query'
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom'
@@ -372,7 +373,7 @@ export default function Cloud({ mode = 'servers' }: { mode?: 'servers' | 'plans'
         }}
       />
     )
-  if (p.data && !p.data.local_mode) return <Empty title={t('Демо доступно локально', 'Demo is local only')} />
+  if (p.data && !p.data.local_mode) return <Billing cloud />
   if (!d) return <Loading />
   const ask: Ask = (req, cost, title) => {
     task.reset()
@@ -400,6 +401,11 @@ export default function Cloud({ mode = 'servers' }: { mode?: 'servers' | 'plans'
             </Link>
           )}
           <Title title={title}>
+            {mode === 'plans' && (
+              <Link className="btn" to="/billing">
+                {t('Тарифы в рублях', 'Prices in RUB')} <ArrowRight />
+              </Link>
+            )}
             {!id && mode === 'servers' && (
               <Link className="btn primary" to="/cloud/new">
                 <Plus />

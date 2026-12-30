@@ -3,7 +3,7 @@ import { DetailedStatsResponse, MetricData } from './servers'
 
 export interface Transaction {
   id: number
-  type: 'deposit' | 'subscription_pro' | 'subscription_plus' | 'admin_grant'
+  type: 'vps' | 'deposit' | 'subscription_pro' | 'subscription_plus' | 'admin_grant'
   type_display: string
   amount: number
   description: string

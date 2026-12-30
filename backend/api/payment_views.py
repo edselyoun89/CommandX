@@ -26,6 +26,7 @@ from .allocated_server_utils import (
     write_file_local,
 )
 from .models import AllocatedServer, ServerMetric, Transaction, UserProfile
+from .plans import PLAN_PRICES, activate, can_extend
 
 User = get_user_model()
 
@@ -56,31 +57,18 @@ def buy_subscription(request):
     if subscription_type not in ['pro', 'plus']:
         return Response({'error': 'Некорректный тип подписки'}, status=status.HTTP_400_BAD_REQUEST)
 
-    prices = {'pro': Decimal('200.00'), 'plus': Decimal('1000.00')}
-
-    price = prices[subscription_type]
+    if not settings.LOCAL_MODE and settings.YOOKASSA_MODE != 'off':
+        return Response({'error': 'Используйте оплату заказа'}, status=409)
+    price = PLAN_PRICES[subscription_type]
     profile, created = UserProfile.objects.select_for_update().get_or_create(user=request.user)
 
     if profile.balance < price:
         return Response({'error': 'Недостаточно средств на балансе'}, status=status.HTTP_400_BAD_REQUEST)
 
-    # Списываем средства
-    profile.balance -= price
-    # Выдаем подписку на 30 дней
-    if profile.has_active_subscription and profile.subscription_type != subscription_type:
+    if not can_extend(profile, subscription_type):
         return Response({'error': 'Смена тарифа доступна после окончания подписки'}, status=409)
-    start = profile.subscription_expires_at if profile.has_active_subscription else timezone.now()
-    profile.subscription_type = subscription_type
-    profile.subscription_expires_at = start + timedelta(days=30)
-    profile.save()
-
-    # Создаем транзакцию
-    Transaction.objects.create(
-        user=request.user,
-        transaction_type=f'subscription_{subscription_type}',
-        amount=price,
-        description=f'Покупка подписки {subscription_type.upper()} на 30 дней',
-    )
+    profile.balance -= price
+    activate(profile, subscription_type, price, from_balance=True)
 
     return Response(
         {

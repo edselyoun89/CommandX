@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 
 from .avatars import avatar
 from .models import Server, ServerMetric, Transaction, UserProfile
+from .plans import HOST_LIMITS, active_plan
 from .serializers import CommandSerializer, ServerListSerializer, ServerSerializer
 from .ssh_utils import (
     SSHConnectionError,
@@ -47,15 +48,17 @@ class ServerViewSet(viewsets.ModelViewSet):
 
     def get_object(self):
         server = super().get_object()
-        if not server.is_active and self.action not in (
-            'retrieve',
-            'update',
-            'partial_update',
-            'destroy',
-        ):
+        if self.action not in ('retrieve', 'destroy'):
             from rest_framework.exceptions import PermissionDenied
 
-            raise PermissionDenied('Подключение отключено')
+            if not settings.LOCAL_MODE:
+                limit = HOST_LIMITS[active_plan(getattr(self.request.user, 'profile', None))]
+                if self.get_queryset().filter(pk__lt=server.pk).count() >= limit:
+                    raise PermissionDenied(
+                        'Лимит тарифа. Продлите подписку или удалите лишнее подключение.'
+                    )
+            if not server.is_active and self.action not in ('update', 'partial_update'):
+                raise PermissionDenied('Подключение отключено')
         return server
 
     def get_serializer_class(self):
@@ -66,47 +69,21 @@ class ServerViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         """Возвращает только серверы текущего пользователя"""
         user = self.request.user
-        profile = getattr(user, 'profile', None)
-
-        # Проверяем подписку PRO или PLUS для добавления своих серверов
-        if settings.LOCAL_MODE or (
-            profile and profile.has_active_subscription and profile.subscription_type in ['pro', 'plus']
-        ):
-            servers = Server.objects.filter(created_by=user).order_by('-created_at', '-id')
-            if self.action in ('list', 'retrieve', 'metrics_history'):
-                return servers.defer('password', 'private_key', 'passphrase')
-            return servers
-        else:
-            # Если нет подписки, возвращаем пустой queryset
-            return Server.objects.none()
+        servers = Server.objects.filter(created_by=user).order_by('-created_at', '-id')
+        if self.action in ('list', 'retrieve', 'metrics_history'):
+            return servers.defer('password', 'private_key', 'passphrase')
+        return servers
 
     @transaction.atomic
     def perform_create(self, serializer):
-        """Сохраняет сервер с привязкой к текущему пользователю"""
         user = self.request.user
-        profile = getattr(user, 'profile', None)
-
-        # Проверяем подписку PRO или PLUS для добавления своих серверов
-        if not settings.LOCAL_MODE and (
-            not profile
-            or not profile.has_active_subscription
-            or profile.subscription_type not in ['pro', 'plus']
-        ):
-            from rest_framework.exceptions import PermissionDenied
-
-            raise PermissionDenied(
-                'Для добавления своих серверов требуется активная подписка PRO или PLUS'
-            )
-
         if not settings.LOCAL_MODE:
             profile = UserProfile.objects.select_for_update().get(user=user)
-            if (
-                profile.subscription_type == 'pro'
-                and Server.objects.filter(created_by=user).count() >= 5
-            ):
+            limit = HOST_LIMITS[active_plan(profile)]
+            if Server.objects.filter(created_by=user).count() >= limit:
                 from rest_framework.exceptions import PermissionDenied
 
-                raise PermissionDenied('Для PRO доступно до 5 подключений')
+                raise PermissionDenied(f'Лимит подключений текущего тарифа — {limit}')
         serializer.save(created_by=user)
 
     @action(detail=True, methods=['post'], serializer_class=CommandSerializer)
@@ -915,9 +892,14 @@ class AdminDeleteUserView(APIView):
             user = User.objects.get(id=user_id)
             if user.is_staff or user == request.user:
                 return Response({'error': 'Защищённая запись'}, status=403)
+            if user.checkout_orders.exists():
+                return Response(
+                    {'error': 'Есть заказы на подписку. Используйте блокировку аккаунта.'}, status=409
+                )
             username = user.username
-            Server.objects.filter(created_by=user).delete()
-            user.delete()
+            with transaction.atomic():
+                Server.objects.filter(created_by=user).delete()
+                user.delete()
 
             return Response({'message': f'Пользователь {username} удален'})
         except User.DoesNotExist:

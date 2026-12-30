@@ -147,7 +147,8 @@ export default function Profile() {
               <i />
               {p.local_mode
                 ? tr('Локальный режим', 'Local mode')
-                : tr('Тариф ', 'Plan ') + p.subscription_type.toUpperCase()}
+                : tr('Тариф ', 'Plan ') +
+                  (p.has_active_subscription ? p.subscription_type.toUpperCase() : 'FREE')}
             </span>
             <Link className="btn primary" to="/servers/create">
               <Plus />
@@ -181,10 +182,7 @@ export default function Profile() {
           )}
           {!p.local_mode && (
             <div className="box stack">
-              <h2>
-                {tr('Баланс ·', 'Balance ·')} {p.balance} ₽
-              </h2>
-              <Link to="/deposit">{tr('Пополнить', 'Top up')}</Link>
+              <Link to="/cloud">{tr('Аренда VPS', 'VPS rentals')}</Link>
               <Link to="/subscriptions">{tr('Подписки', 'Subscriptions')}</Link>
             </div>
           )}

@@ -12,15 +12,16 @@ if __name__ == "__main__":
         raise SystemExit("Local launcher requires LOCAL_MODE=true")
     if not (settings.PROJECT_ROOT / 'frontend/dist/index.html').is_file():
         raise SystemExit("Missing frontend build")
+    port = int(os.getenv('COMMANDX_PORT', '8765'))
     server = create_server(
         application,
         host="127.0.0.1",
-        port=8765,
+        port=port,
         threads=8,
         max_request_body_size=12 * 1024**2,
         expose_tracebacks=False,
     )
-    url = "http://127.0.0.1:8765/"
+    url = f"http://127.0.0.1:{port}/"
     print("CommandX  " + url + "  |  Ctrl+C to stop", flush=True)
     if os.getenv('COMMANDX_SELF_TEST') == '1':
         import re

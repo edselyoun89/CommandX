@@ -1,3 +1,5 @@
+import { useQuery } from '@tanstack/react-query'
+import api from '../api/client'
 import { tr } from '../locale'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -156,6 +158,19 @@ function Demo() {
   )
 }
 export default function Home() {
+  const { data: plans } = useQuery({
+    queryKey: ['publicPlans'],
+    queryFn: async () =>
+      (
+        await api.get<{
+          local: boolean
+          limits: Record<string, number>
+          prices: Record<string, string>
+          days: number
+        }>('/billing/plans/')
+      ).data,
+    staleTime: 60000,
+  })
   const { token } = useAuth(),
     [guide, set] = useState(false)
   return (
@@ -215,25 +230,58 @@ export default function Home() {
             <Rack />
           </section>
           <Demo />
-          <section className="try-cloud">
-            <div className="stack">
-              <div className="eyebrow">
-                <i />
-                {tr('Тестовая аренда', 'Rental sandbox')}
+          {plans?.local === false ? (
+            <section className="try-cloud">
+              <div className="stack">
+                <div className="eyebrow">
+                  <i />
+                  {tr('Тарифы CommandX', 'CommandX plans')}
+                </div>
+                <h2>{tr('Два своих сервера бесплатно', 'Connect two servers for free')}</h2>
+                <p>
+                  {['pro', 'plus']
+                    .map(
+                      (k) =>
+                        k.toUpperCase() +
+                        ' · ' +
+                        plans.limits[k] +
+                        tr(' серверов за ', ' servers for ') +
+                        Number(plans.prices[k]) +
+                        ' ₽',
+                    )
+                    .join(' / ')}{' '}
+                  {tr(
+                    'за 30 дней. Аренда VPS оплачивается отдельно после проверки аккаунта.',
+                    'per 30 days. VPS rental is billed separately after account verification.',
+                  )}
+                </p>
               </div>
-              <h2>{tr('Пока нет своего сервера?', 'No server yet?')}</h2>
-              <p>
-                {tr(
-                  'Выберите конфигурацию, откройте консоль и загрузите файлы. На старте дадим 1 500 тестовых кредитов. Реальный VPS не создаётся.',
-                  'Choose a configuration, open the console and upload files with 1,500 starter credits. This demo does not provision a real VPS.',
-                )}
-              </p>
-            </div>
-            <Link className="btn" to={token ? '/cloud/new' : '/register?next=cloud'}>
-              {tr('Собрать демо-сервер', 'Configure demo server')}
-              <ArrowRight />
-            </Link>
-          </section>
+              <Link className="btn" to={token ? '/subscriptions' : '/register'}>
+                {tr('Начать бесплатно', 'Start free')}
+                <ArrowRight />
+              </Link>
+            </section>
+          ) : plans?.local ? (
+            <section className="try-cloud">
+              <div className="stack">
+                <div className="eyebrow">
+                  <i />
+                  {tr('Тестовая аренда', 'Rental sandbox')}
+                </div>
+                <h2>{tr('Пока нет своего сервера?', 'No server yet?')}</h2>
+                <p>
+                  {tr(
+                    'Выберите конфигурацию, откройте консоль и загрузите файлы. На старте дадим 1 500 тестовых кредитов. Реальный VPS не создаётся.',
+                    'Choose a configuration, open the console and upload files with 1,500 starter credits. This demo does not provision a real VPS.',
+                  )}
+                </p>
+              </div>
+              <Link className="btn" to={token ? '/cloud/new' : '/register?next=cloud'}>
+                {tr('Собрать демо-сервер', 'Configure demo server')}
+                <ArrowRight />
+              </Link>
+            </section>
+          ) : null}
           <section id="protection" className="protection">
             <div>
               <div className="eyebrow">
