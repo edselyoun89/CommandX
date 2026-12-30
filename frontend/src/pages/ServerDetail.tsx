@@ -1,3 +1,8 @@
+import HostFingerprint from '../components/HostFingerprint'
+import { useQueryClient } from '@tanstack/react-query'
+import Diagnostics from '../components/Diagnostics'
+import ServerForm from '../components/ServerForm'
+import { useWorkspace } from '../api/workspace'
 import { tr } from '../locale'
 import { lazy, Suspense, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -14,6 +19,7 @@ const tabs = [
   ['console', tr('Консоль', 'Console'), Terminal],
   ['files', tr('Файлы', 'Files'), Folder],
   ['monitoring', tr('Мониторинг', 'Monitoring'), ChartLine],
+  ['diagnostics', tr('Диагностика', 'Diagnostics'), Plug],
   ['packages', tr('Пакеты', 'Packages'), Boxes],
 ] as const
 export default function Detail({ serverType = 'ssh' }: { serverType?: 'allocated' | 'ssh' }) {
@@ -22,6 +28,10 @@ export default function Detail({ serverType = 'ssh' }: { serverType?: 'allocated
   const local = serverType === 'allocated'
   const tab = local ? 'files' : tabs.find(([name]) => name === params.get('tab'))?.[0] || 'console'
   const [assistant, show] = useState(false)
+  const cache = useQueryClient()
+  const workspace = useWorkspace()
+  const locked = !local && workspace.data?.locked.includes(id)
+  const [editing, edit] = useState(false)
   const [testing, start] = useState(false),
     [result, save] = useState<{ success: boolean; message: string }>()
   const ssh = useQuery({
@@ -36,7 +46,13 @@ export default function Detail({ serverType = 'ssh' }: { serverType?: 'allocated
     start(true)
     save(undefined)
     try {
-      save(await serversApi.testConnection(id))
+      const result = await serversApi.testConnection(id)
+      await Promise.all([
+        ssh.refetch(),
+        cache.invalidateQueries({ queryKey: ['servers'] }),
+        cache.invalidateQueries({ queryKey: ['workspace'] }),
+      ])
+      save(result)
     } catch (e) {
       save({ success: false, message: errorText(e) })
     } finally {
@@ -58,7 +74,7 @@ export default function Detail({ serverType = 'ssh' }: { serverType?: 'allocated
           <Title title={host.name}>
             <div className="row wrap">
               {!local && (
-                <button className="test-btn" onClick={test} disabled={testing || !host.is_active}>
+                <button className="test-btn" onClick={test} disabled={testing || !host.is_active || locked}>
                   <Plug />
                   {testing ? tr('Проверяем…', 'Checking…') : tr('Проверить SSH', 'Test SSH')}
                 </button>
@@ -70,9 +86,17 @@ export default function Detail({ serverType = 'ssh' }: { serverType?: 'allocated
             </div>
           </Title>
           <div className="row wrap host-info">
-            <span className={'state ' + (host.is_active ? 'good' : '')}>
-              {host.is_active ? tr('Включён', 'Enabled') : tr('Отключён', 'Disabled')}
-            </span>
+            {(!local || !host.is_active) && (
+              <span className={'state ' + (host.is_active && ssh.data?.check_code === 'ok' ? 'good' : '')}>
+                {!host.is_active
+                  ? tr('Доступ отключён', 'Access disabled')
+                  : !ssh.data?.checked_at
+                    ? tr('SSH не проверен', 'SSH not checked')
+                    : ssh.data.check_code === 'ok'
+                      ? tr('Последняя проверка SSH успешна', 'Last SSH check passed')
+                      : tr('Ошибка SSH', 'SSH check failed')}
+              </span>
+            )}
             {local ? (
               <span>{tr('Локальное хранилище', 'Local storage')}</span>
             ) : (
@@ -82,7 +106,33 @@ export default function Detail({ serverType = 'ssh' }: { serverType?: 'allocated
               </span>
             )}
           </div>
-          {result && <p role={result.success ? 'status' : 'alert'}>{result.message}</p>}
+          {editing && ssh.data && (
+            <ServerForm
+              server={ssh.data}
+              onClose={() => edit(false)}
+              onSuccess={() => {
+                edit(false)
+                save(undefined)
+              }}
+            />
+          )}
+          {!local &&
+            ssh.data &&
+            !locked &&
+            (result || tab === 'diagnostics') &&
+            (ssh.data.checked_at || result) && (
+              <Diagnostics
+                code={
+                  result && !result.success && ssh.data.check_code === 'ok'
+                    ? 'transport'
+                    : ssh.data.check_code
+                }
+                stamp={ssh.data.checked_at}
+                ms={ssh.data.check_ms}
+                message={result?.message}
+                edit={() => edit(true)}
+              />
+            )}
           {!local && (
             <div className="tabs">
               {tabs.map(([v, label, Icon]) => (
@@ -94,7 +144,26 @@ export default function Detail({ serverType = 'ssh' }: { serverType?: 'allocated
             </div>
           )}
           <Suspense fallback={<Loading />}>
-            {!host.is_active ? (
+            {locked ? (
+              <Link className="orange" to="/subscriptions">
+                {tr(
+                  'Подключение сохранено. Выберите тариф, чтобы восстановить доступ.',
+                  'Connection saved. Choose a plan to restore access.',
+                )}
+              </Link>
+            ) : tab === 'diagnostics' ? (
+              <section className="box stack">
+                <HostFingerprint value={ssh.data?.host_key || ''} />
+                <h2>{tr('Как проверить подключение', 'Check your connection')}</h2>
+                <p>
+                  {tr(
+                    'Сверьте адрес, порт и открытый ключ хоста. Затем нажмите «Проверить SSH». Проверка выполняет вход без запуска команд.',
+                    'Verify the address, port and host public key. Select Test SSH to check login without running commands.',
+                  )}
+                </p>
+                <button onClick={() => edit(true)}>{tr('Изменить подключение', 'Edit connection')}</button>
+              </section>
+            ) : !host.is_active ? (
               <p>
                 {tr(
                   'Чтобы начать работу, включите ресурс в списке.',

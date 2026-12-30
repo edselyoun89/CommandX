@@ -1,0 +1,97 @@
+name: commandx-hosted
+x-service: &service
+  build:
+    context: .
+    target: backend
+  environment:
+    LOCAL_MODE: "false"
+    DEBUG: "false"
+    COMMANDX_TRUST_EDGE: "true"
+    SECRET_KEY: ${SECRET_KEY:?missing per-install secret}
+    SSH_ENCRYPTION_KEY: ${SSH_ENCRYPTION_KEY:?missing encryption key}
+    ALLOWED_HOSTS: ${COMMANDX_DOMAIN:?missing domain}
+    DATABASE_URL: postgresql://commandx:${POSTGRES_PASSWORD:?missing db secret}@database:5432/commandx
+    CHECKOUT_ORIGIN: https://${COMMANDX_DOMAIN}
+    YOOKASSA_MODE: ${YOOKASSA_MODE:-off}
+    LIVE_CHECKOUT_CONFIRMED: ${LIVE_CHECKOUT_CONFIRMED:-false}
+    YOOKASSA_SHOP_ID: ${YOOKASSA_SHOP_ID:-}
+    YOOKASSA_SECRET: ${YOOKASSA_SECRET:-}
+    VPS_SALES: ${VPS_SALES:-false}
+    VPS_CATALOG: ${VPS_CATALOG:-[]}
+    VPS_APPROVED_USERS: ${VPS_APPROVED_USERS:-}
+    TIMEWEB_TOKEN: ${TIMEWEB_TOKEN:-}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    OPENAI_MODEL: ${OPENAI_MODEL:-}
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  init: true
+services:
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: commandx
+      POSTGRES_USER: commandx
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing db secret}
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "commandx", "-d", "commandx"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  migrate:
+    <<: *service
+    depends_on:
+      database:
+        condition: service_healthy
+    command: ["sh", "-ec", "python manage.py check --deploy && python manage.py migrate --noinput && python manage.py launch_check"]
+  app:
+    <<: *service
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - media:/app/backend/media
+      - logs:/app/logs
+    command: ["gunicorn","--bind","0.0.0.0:8765","--workers","1","--threads","8","--timeout","100","commandx.wsgi:application"]
+    healthcheck:
+      test: ["CMD","python","-c","import os, urllib.request as u; r=u.Request('http://127.0.0.1:8765/api/ready/',headers={'Host':os.environ['ALLOWED_HOSTS'],'X-Forwarded-Proto':'https'});u.urlopen(r,timeout=4).close()"]
+      interval: 15s
+      timeout: 6s
+      retries: 6
+  orders:
+    <<: *service
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    command: ["python", "orders_worker.py"]
+    healthcheck:
+      test: ["CMD","python","-c","import os,time,sys;sys.exit(int(time.time()-os.stat('/tmp/last-ok').st_mtime>240))"]
+      interval: 60s
+      timeout: 6s
+      retries: 2
+  edge:
+    build:
+      context: .
+      target: edge
+    environment:
+      COMMANDX_DOMAIN: ${COMMANDX_DOMAIN}
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - media:/storage/media:ro
+      - certificates:/data
+      - caddy-config:/config
+volumes:
+  database:
+  media:
+  logs:
+  certificates:
+  caddy-config:

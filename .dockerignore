@@ -24,3 +24,5 @@
 !backend/api/management/*.py
 !backend/api/management/commands/
 !backend/api/management/commands/*.py
+
+!Caddyfile

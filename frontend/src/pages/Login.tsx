@@ -26,7 +26,7 @@ export default function Login({ register = false }: { register?: boolean }) {
         ? await authApi.register({ username, email, password, password_confirm })
         : await authApi.login({ username, password, otp: code })
       login(pair.access, pair.refresh, username)
-      window.location.replace(location.search === '?next=cloud' ? '/cloud/new' : '/profile')
+      window.location.replace(location.search === '?next=cloud' ? '/cloud/new' : '/overview')
     } catch (err) {
       const body = axios.isAxiosError(err) && err.response?.data
       if (body?.otp_required) ask(true)

@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+from time import monotonic
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -45,6 +46,7 @@ class ServerViewSet(viewsets.ModelViewSet):
 
     queryset = Server.objects.all()
     permission_classes = [IsAuthenticated]
+    throttle_scope = None
 
     def get_object(self):
         server = super().get_object()
@@ -255,7 +257,7 @@ class ServerViewSet(viewsets.ModelViewSet):
                 {'error': 'Не удалось выполнить операцию'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
-    @action(detail=True, methods=['post'])
+    @action(detail=True, methods=['post'], throttle_scope='ssh_check')
     def test_connection(self, request, pk=None):
         """
         Тестирует подключение к серверу
@@ -263,14 +265,23 @@ class ServerViewSet(viewsets.ModelViewSet):
         """
         server = self.get_object()
 
-        try:
-            success, message = test_connection(server)
-            return Response({'success': success, 'message': message})
-        except Exception:
-            return Response(
-                {'success': False, 'message': 'Не удалось выполнить операцию'},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+        started = monotonic()
+        code, message = test_connection(server)
+        elapsed = round((monotonic() - started) * 1000)
+        checked = timezone.now()
+        if not Server.objects.filter(
+            pk=server.pk, created_by=request.user, updated_at=server.updated_at
+        ).update(checked_at=checked, check_ms=elapsed, check_code=code):
+            return Response({'error': 'Подключение изменилось. Повторите проверку.'}, status=409)
+        return Response(
+            {
+                'success': code == 'ok',
+                'message': message,
+                'code': code,
+                'elapsed_ms': elapsed,
+                'checked_at': checked,
+            }
+        )
 
     @action(detail=True, methods=['post'])
     def upload_file(self, request, pk=None):

@@ -3,7 +3,6 @@ from rest_framework.routers import DefaultRouter
 
 from .ai_views import ai_chat
 from .checkout import Checkout, Notice, catalog, public_plans
-from .demo import Demo
 from .payment_views import (
     allocated_server_create_directory,
     allocated_server_create_file,
@@ -37,17 +36,18 @@ from .views import (
     UserProfileView,
     toggle_server_status,
 )
+from .workspace import workspace
 
 router = DefaultRouter()
 router.register(r'servers', ServerViewSet, basename='server')
 
 urlpatterns = [
+    path('workspace/', workspace, name='workspace'),
     path('billing/plans/', public_plans, name='public-plans'),
     path('billing/', catalog, name='billing-catalog'),
     path('billing/orders/', Checkout.as_view(), name='checkout'),
     path('billing/orders/<uuid:pk>/', Checkout.as_view(), name='checkout-status'),
     path('billing/notice/', Notice.as_view(), name='checkout-notice'),
-    path('demo/', Demo.as_view(), name='demo'),
     # Важно: пути для серверов должны быть ДО router.urls, чтобы не конфликтовать
     path('servers/allocated/', get_allocated_servers, name='get-allocated-servers'),
     path('servers/allocated/<int:server_id>/exec/', allocated_server_exec, name='allocated-server-exec'),

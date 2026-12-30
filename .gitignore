@@ -196,3 +196,6 @@ known_hosts
 .clean-check-*/
 *.log.*
 .env.compose
+
+.env.hosted
+.env.hosted.*

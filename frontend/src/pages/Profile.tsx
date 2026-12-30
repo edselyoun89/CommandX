@@ -154,12 +154,6 @@ export default function Profile() {
               <Plus />
               {tr('Создать подключение', 'New connection')}{' '}
             </Link>
-            {p.local_mode && (
-              <Link className="btn" to="/cloud/new">
-                {tr('Арендовать демо-сервер', 'Rent a demo server')}
-                <ArrowUpRight />
-              </Link>
-            )}
             <Link to="/servers" className="list-link">
               <Server />
               {tr('Мои серверы', 'My servers')} <ArrowUpRight />
@@ -173,19 +167,10 @@ export default function Profile() {
               {tr('История транзакций', 'Transaction history')} <ArrowUpRight />
             </Link>
           </div>
-          {p.local_mode && (
-            <Link className="box row spread" to="/subscriptions">
-              <Wallet />
-              {tr('Тарифы и тестовый баланс', 'Plans & demo balance')}
-              <ArrowUpRight />
-            </Link>
-          )}
-          {!p.local_mode && (
-            <div className="box stack">
-              <Link to="/cloud">{tr('Аренда VPS', 'VPS rentals')}</Link>
-              <Link to="/subscriptions">{tr('Подписки', 'Subscriptions')}</Link>
-            </div>
-          )}
+          <div className="box stack">
+            <Link to="/cloud">{tr('Аренда VPS', 'VPS rentals')}</Link>
+            <Link to="/subscriptions">{tr('Тарифы', 'Plans')}</Link>
+          </div>
         </div>
       </div>
       {crop && (

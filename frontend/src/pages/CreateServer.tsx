@@ -26,12 +26,6 @@ export default function CreateServer() {
         hint={tr('Выберите, с чем будете работать.', 'Choose how to get started.')}
       />
       <div className="stack narrow">
-        {p.local_mode && (
-          <button className="rental-link row spread" onClick={() => go('/cloud/new')}>
-            <span>{tr('Нужен сервер? Попробуйте демо-аренду', 'Need a server? Try a demo rental')}</span>
-            <ArrowRight />
-          </button>
-        )}
         <div className="tabs">
           <button className="type-btn" aria-pressed={!space} onClick={() => choose(false)}>
             <Server />
@@ -92,10 +86,10 @@ export default function CreateServer() {
             <h2>{tr('Подключение по SSH', 'Connect via SSH')}</h2>
             <p>
               {tr(
-                'Понадобятся адрес сервера, имя пользователя и пароль или приватный ключ. Для проверки хоста сохраните его публичный ключ в файле',
-                'You need a host address, username and password or private key. Save the verified public host key in',
-              )}{' '}
-              <code>known_hosts</code>.
+                'Понадобятся адрес сервера, имя пользователя и пароль или приватный ключ. Для проверки хоста скопируйте его открытый ключ из доверенной консоли провайдера',
+                'You need a host address, username and password or private key. Copy the verified host public key from a trusted provider console',
+              )}
+              .
             </p>
 
             <button className="primary open-form-btn" onClick={() => set(true)}>

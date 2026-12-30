@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import paramiko
 from django.test import LiveServerTestCase, override_settings
 
 
@@ -67,11 +68,11 @@ class BrowserSmoke(LiveServerTestCase):
                         and w in (390, 1440)
                         and route
                         in (
+                            '/overview',
+                            '/servers',
                             '/billing',
                             '/billing/vps',
                             '/',
-                            '/cloud/new',
-                            '/cloud/2',
                             '/subscriptions',
                             '/profile',
                         )
@@ -84,6 +85,7 @@ class BrowserSmoke(LiveServerTestCase):
 
             try:
                 inspect_layout('/')
+                self.assertNotIn('демо', page.locator('body').inner_text().lower())
                 inspect_layout('/login')
                 inspect_layout('/register')
                 for field, value in [
@@ -94,8 +96,8 @@ class BrowserSmoke(LiveServerTestCase):
                 ]:
                     page.fill('#' + field, value)
                 page.click('button[type=submit]')
-                page.wait_for_url('**/profile')
-                page.get_by_role('link', name='Мои серверы', exact=True).last.click()
+                page.wait_for_url('**/overview')
+                page.locator('.ops-sub a[href="/servers"]').click()
                 page.locator('.dashboard-header button').click()
                 page.locator('.type-btn').nth(1).click()
                 page.locator('.allocated-server-form input').fill('Рабочая папка')
@@ -104,7 +106,7 @@ class BrowserSmoke(LiveServerTestCase):
                 page.goto(self.live_server_url + '/servers')
                 page.locator('.server-card.allocated .btn-secondary').click()
                 page.wait_for_url('**/spaces/*')
-                page.get_by_text('README.txt', exact=True).first.wait_for()
+                page.get_by_role('button', name='Файл', exact=True).wait_for()
                 page.get_by_role('button', name='Файл', exact=True).click()
                 page.fill('dialog input[name=name]', 'тест 01.txt')
                 page.get_by_role('button', name='Создать', exact=True).click()
@@ -122,9 +124,14 @@ class BrowserSmoke(LiveServerTestCase):
                 page.goto(self.live_server_url + '/servers/create')
                 page.click('.open-form-btn')
                 for i, value in enumerate(
-                    ['SSH demo', 'demo.example.org', '22', 'operator', 'offline-only']
+                    ['SSH workspace', 'Bot team', 'demo.example.org', '22', 'operator', 'offline-only']
                 ):
                     page.locator('.server-form input').nth(i).fill(value)
+                public = paramiko.RSAKey.generate(2048)
+                key_input = page.locator('.server-form [name=host_key]')
+                key_input.fill(f'ssh-rsa {public.get_base64()} host')
+                page.get_by_text(public.fingerprint, exact=True).wait_for()
+                key_input.fill('')
                 page.click('.server-form button[type=submit]')
                 page.wait_for_url('**/servers')
                 page.locator('.server-card:not(.allocated)').get_by_role(
@@ -134,56 +141,23 @@ class BrowserSmoke(LiveServerTestCase):
                 page.locator('.console-input-form').wait_for()
                 page.click('.test-btn')
                 page.get_by_text('Добавьте проверенный ключ сервера', exact=False).first.wait_for()
-                page.goto(self.live_server_url + '/spaces/1')
-                page.get_by_text('README.txt', exact=True).first.wait_for()
-                page.goto(self.live_server_url + '/cloud/new')
-                page.fill('[name=hostname]', 'bot-01')
-                page.locator('.size-choice').first.click()
-                page.click('.build-grid button[type=submit]')
-                page.get_by_role('button', name='Подтвердить').click()
-                page.wait_for_url('**/cloud/2')
-                page.fill('.console-input-form input', 'pwd')
-                page.press('.console-input-form input', 'Enter')
-                page.locator('.console-output .entry').wait_for()
-                self.assertIn('/', page.locator('.console-output').inner_text())
-                page.locator('.demo-commands').get_by_text('cat hello.txt', exact=True).click()
-                page.locator('.console-output').get_by_text('CommandX · bot-01', exact=False).wait_for()
-                page.get_by_role('button', name='Файлы', exact=True).click()
-                page.get_by_text('hello.txt', exact=True).click()
-                page.fill('dialog textarea', 'project/data/sample.txt')
-                page.get_by_role('button', name='Сохранить', exact=True).click()
-                page.get_by_text('Файл сохранён').wait_for()
-                page.reload()
-                page.get_by_text('hello.txt', exact=True).wait_for()
-                page.get_by_role('button', name='Консоль', exact=True).click()
-                page.locator('.demo-commands').get_by_text('cat hello.txt', exact=True).click()
-                page.locator('.console-output').get_by_text(
-                    'project/data/sample.txt', exact=False
-                ).wait_for()
-                self.assertNotIn(
-                    'project/data/sample.txt',
-                    page.evaluate("sessionStorage.getItem('console_history_2_allocated') || ''"),
-                )
                 page.goto(self.live_server_url + '/overview')
-                page.locator('a.rental-row').get_by_text('bot-01', exact=True).wait_for()
-                page.keyboard.press('Control+k')
-                page.fill('dialog input[type=search]', 'bot-01')
-                page.locator('dialog .choices a').first.wait_for()
-                page.keyboard.press('Enter')
-                page.wait_for_url('**/cloud/2')
-                page.get_by_role('button', name='Остановить', exact=True).click()
-                page.get_by_role('button', name='Подтвердить').click()
-                page.get_by_role('button', name='Запустить', exact=True).click()
-                page.get_by_role('button', name='Подтвердить').click()
-                page.locator('.console-input-form').wait_for()
+                page.locator('.star-host').click()
+                page.locator('.star-host[aria-pressed=true]').wait_for()
+                page.reload()
+                page.locator('.star-host[aria-pressed=true]').wait_for()
+                page.get_by_role('button', name='Bot team', exact=True).click()
+                page.locator('.inbox-item').first.click()
+                page.wait_for_url('**/servers/*?tab=diagnostics')
+                page.locator('.diagnosis').wait_for()
+                page.goto(self.live_server_url + '/spaces/1')
+                page.get_by_role('button', name='Файл', exact=True).wait_for()
+                page.goto(self.live_server_url + '/cloud')
+                page.locator('.billing-page').wait_for()
+                self.assertNotIn('демо', page.locator('body').inner_text().lower())
                 page.goto(self.live_server_url + '/subscriptions')
-                page.get_by_role('button', name='Выбрать PRO').click()
-                page.get_by_role('button', name='Подтвердить').click()
-                page.get_by_role('button', name='Продлить PRO').wait_for()
-                page.goto(self.live_server_url + '/deposit')
-                page.locator('main button.primary').click()
-                page.get_by_role('button', name='Подтвердить').click()
-                page.locator('.ledger').get_by_text('Пополнение', exact=True).wait_for()
+                page.locator('.plan-list').wait_for()
+                self.assertFalse(page.locator('.plan-list button.primary').is_enabled())
                 page.goto(self.live_server_url + '/security')
                 page.get_by_role('button', name='Настроить').first.click()
                 page.fill('input[type=password]', 'Px!7198Snow')
@@ -191,9 +165,7 @@ class BrowserSmoke(LiveServerTestCase):
                 page.locator('.security-page code').wait_for()
                 self.assertTrue(page.locator('.security-page img').evaluate('el => el.naturalWidth > 0'))
                 routes = [
-                    '/cloud/new',
                     '/cloud',
-                    '/cloud/2',
                     '/security',
                     '/',
                     '/profile',
@@ -215,49 +187,56 @@ class BrowserSmoke(LiveServerTestCase):
                 for route in routes:
                     inspect_layout(route)
                 page.locator('.lang').click()
-                page.get_by_role('heading', name='SSH demo').wait_for()
+                page.get_by_role('heading', name='SSH workspace').wait_for()
                 page.locator('html[lang=en]').wait_for()
                 page.click('.test-btn')
                 page.get_by_text(
-                    'Add the verified host key to known_hosts.', exact=False
+                    'Add the verified host key in connection settings.', exact=False
                 ).first.wait_for()
                 for route in routes:
                     inspect_layout(route)
-                page.goto(self.live_server_url + '/cloud/new')
-                page.fill('[name=hostname]', 'draft-02')
-                page.locator('.size-choice').last.click()
-                page.reload()
-                page.locator('[name=hostname]').wait_for()
-                self.assertEqual(page.input_value('[name=hostname]'), 'draft-02')
-                self.assertEqual(page.locator('.size-choice').last.get_attribute('aria-pressed'), 'true')
-                page.goto(self.live_server_url + '/cloud/2')
                 page.set_viewport_size({'width': 390, 'height': 844})
-                page.get_by_role('button', name='End rental').click()
-                page.get_by_role('button', name='Confirm').click()
-                page.wait_for_url('**/spaces')
-                page.get_by_role('link', name='bot-01').click()
-                page.get_by_text('hello.txt', exact=True).click()
-                self.assertEqual(page.input_value('dialog textarea'), 'project/data/sample.txt')
-                page.keyboard.press('Escape')
                 page.get_by_role('button', name='Open menu').click()
                 page.locator('dialog').get_by_role('link', name='Plans').click()
-                page.get_by_role('button', name='Renew PRO').wait_for()
+                page.locator('.plan-list').wait_for()
                 page.locator('.lang').click()
                 page.locator('html[lang=ru]').wait_for()
                 page.set_viewport_size({'width': 1366, 'height': 768})
                 page.goto(self.live_server_url + '/profile')
                 page.locator('.account-grid').wait_for()
                 page.keyboard.press('Control+k')
-                page.fill('dialog input[type=search]', 'SSH demo')
+                page.fill('dialog input[type=search]', 'SSH workspace')
                 page.keyboard.press('Enter')
                 page.locator('.console-input-form').wait_for()
+                from .test_ssh import local_ed25519
+
+                page.get_by_role('button', name='Проверить SSH').click()
+                page.locator('.diagnosis button').click()
+                with local_ed25519() as (public, port):
+                    for field, value in dict(
+                        host='127.0.0.1',
+                        port=str(port),
+                        username='tester',
+                        password='test-only',
+                        host_key=f'ssh-ed25519 {public.get_base64()} host',
+                    ).items():
+                        page.locator(f'.server-form [name={field}]').fill(value)
+                    page.get_by_text(public.fingerprint, exact=True).wait_for()
+                    page.click('.server-form button[type=submit]')
+                    page.get_by_text('SSH не проверен', exact=True).wait_for()
+                    page.click('.test-btn')
+                    page.locator('.diagnosis.good').wait_for()
+                page.reload()
+                page.get_by_text('Последняя проверка SSH успешна', exact=True).wait_for()
+                page.get_by_role('button', name='Диагностика', exact=True).click()
+                page.get_by_text(public.fingerprint, exact=True).wait_for()
                 page.locator('.profile-menu-toggle:visible').click()
                 page.locator('.menu-item-danger').click()
                 page.wait_for_url('**/login')
                 page.fill('#username', 'smoketest')
                 page.fill('#password', 'Px!7198Snow')
                 page.click('button[type=submit]')
-                page.wait_for_url('**/profile')
+                page.wait_for_url('**/overview')
                 self.assertEqual(errors, [])
             except Exception:
                 print(page.url, page.locator('body').inner_text()[:420], errors)
@@ -317,7 +296,7 @@ class BrowserSmoke(LiveServerTestCase):
             page.fill('#username', 'client')
             page.fill('#password', 'TestForShop-692')
             page.click('button[type=submit]')
-            page.wait_for_url('**/profile')
+            page.wait_for_url('**/overview')
             page.goto(self.live_server_url + '/subscriptions')
             page.locator('.billing-page .plan-list .primary').click()
             page.locator('dialog input[type=checkbox]').check()
@@ -325,6 +304,6 @@ class BrowserSmoke(LiveServerTestCase):
             page.get_by_text('TEST · Оплачен').wait_for()
 
             page.goto(self.live_server_url + '/cloud')
-            page.get_by_text('Выбрать PRO или PLUS').wait_for()
+            page.locator('.billing-page').wait_for()
             browser.close()
         self.assertEqual(CheckoutOrder.objects.get().state, 'paid')

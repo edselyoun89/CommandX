@@ -4,7 +4,10 @@ URL configuration for commandx project.
 
 from api.security import LoginSerializer, RefreshSerializer, SecurityView
 from django.conf import settings
+from django.db import DatabaseError, connection
+from django.http import JsonResponse
 from django.urls import include, path
+from django.views.decorators.http import require_GET
 from rest_framework.permissions import AllowAny
 from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView, TokenRefreshView
 
@@ -22,7 +25,19 @@ class PublicTokenRefreshView(TokenRefreshView):
     permission_classes = [AllowAny]
 
 
+@require_GET
+def ready(request):
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT 1')
+            cursor.fetchone()
+    except DatabaseError:
+        return JsonResponse({'ready': False}, status=503)
+    return JsonResponse({'ready': True, 'host_keys': True})
+
+
 urlpatterns = [
+    path('api/ready/', ready, name='ready'),
     path('api/auth/logout/', TokenBlacklistView.as_view(), name='logout'),
     path('api/auth/security/', SecurityView.as_view(), name='security'),
     path('api/auth/token/', PublicTokenObtainPairView.as_view(), name='token_obtain_pair'),

@@ -1,11 +1,10 @@
-import { useDemo } from '../api/demo'
-import RentalList from '../components/RentalList'
+import { useWorkspace } from '../api/workspace'
+import { StarHost } from './Overview'
 import { tr, locale } from '../locale'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useMutation, useQueryClient, useQueries } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  Server,
   FolderOpen,
   Plus,
   ChevronRight,
@@ -38,11 +37,10 @@ import { serversApi, type Server as SSH } from '../api/servers'
 import { paymentApi, type AllocatedServer } from '../api/payment'
 import ServerForm from '../components/ServerForm'
 type Resource = SSH | AllocatedServer
-type Mode = 'servers' | 'metrics' | 'overview' | 'spaces' | 'activity'
+type Mode = 'servers' | 'metrics' | 'spaces' | 'activity'
 const headings = {
   servers: tr('Мои серверы', 'My servers'),
   metrics: tr('Мониторинг', 'Monitoring'),
-  overview: tr('Обзор', 'Overview'),
   spaces: tr('Файловые пространства', 'File workspaces'),
   activity: tr('Журнал действий', 'Activity log'),
 }
@@ -108,7 +106,6 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
     local = useSpaces(!!profile.data?.local_mode),
     cache = useQueryClient(),
     go = useNavigate()
-  const demo = useDemo(!!profile.data?.local_mode && (mode === 'overview' || mode === 'servers'), true)
   const [q, search] = useState(''),
     [kind, filter] = useState('all'),
     [order, sort] = useState(1),
@@ -118,32 +115,33 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
     [edit, editing] = useState<SSH>(),
     [statuses, record] = useState<Record<number, boolean>>({})
   const spaces = mode === 'spaces',
-    metrics = mode === 'metrics',
-    overview = mode === 'overview'
+    metrics = mode === 'metrics'
   const all: Resource[] = spaces ? local.data || [] : remote.data || []
   const found = all
     .filter(
       (s) =>
         (kind === 'all' || s.is_active === (kind === 'enabled')) &&
-        (s.name + ' ' + s.host + ' ' + s.username).toLowerCase().includes(q.toLowerCase().trim()),
+        [s.name, s.host, s.username, (s as SSH).project]
+          .join(' ')
+          .toLowerCase()
+          .includes(q.toLowerCase().trim()),
     )
-    .sort((a, b) => order * a.name.localeCompare(b.name, 'ru', { numeric: true }))
+    .sort(
+      (a, b) =>
+        Number(!!(b as SSH).favorite) - Number(!!(a as SSH).favorite) ||
+        order * a.name.localeCompare(b.name, 'ru', { numeric: true }),
+    )
   const last = Math.max(0, Math.ceil(found.length / 12) - 1),
     num = Math.min(page, last),
     rows = found.slice(num * 12, num * 12 + 12)
-  const history = useQueries({
-    queries: rows.map((r) => ({
-      queryKey: ['sample', r.id],
-      queryFn: async () => (await serversApi.getMetricsHistory(r.id, 0.5)).slice(-1)[0] || null,
-      enabled: !spaces && mode !== 'activity' && r.is_active,
-      staleTime: 30000,
-      retry: false,
-    })),
-  })
+  const snapshot = useWorkspace()
   const op = useMutation({
     mutationFn: async ({ r, action }: { r: Resource; action: string }) => {
       if (action === 'test') {
         const result = await serversApi.testConnection(r.id)
+        cache.invalidateQueries({ queryKey: ['workspace'] })
+        cache.invalidateQueries({ queryKey: ['servers'] })
+        cache.invalidateQueries({ queryKey: ['server', String(r.id)] })
         record((prev) => ({ ...prev, [r.id]: result.success }))
         return result.message
       }
@@ -198,34 +196,6 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
           </button>
         )}
       </header>
-      {(overview || mode === 'servers') && profile.data?.local_mode && (
-        <section className="rental-summary">
-          <Link className="rental-link row spread" to="/cloud">
-            <span>{tr('Арендованные серверы · демо', 'Rented servers · demo')}</span>
-            <ChevronRight />
-          </Link>
-          {demo.isError ? (
-            <Failure retry={demo.refetch} />
-          ) : demo.data?.servers.length ? (
-            <RentalList d={demo.data} />
-          ) : null}
-        </section>
-      )}
-      {overview && (
-        <div className="counts">
-          {[
-            [tr('Подключения', 'Connections'), all.length],
-            [tr('Доступ включён', 'Access enabled'), all.filter((r) => r.is_active).length],
-            [tr('Доступ отключён', 'Access disabled'), all.filter((r) => !r.is_active).length],
-            [tr('Папки', 'Folders'), local.data?.length || 0],
-          ].map(([l, n]) => (
-            <div key={l}>
-              <p>{l}</p>
-              <strong>{n}</strong>
-            </div>
-          ))}
-        </div>
-      )}
       {all.length > 0 && (
         <div className="row wrap tools">
           <Filter
@@ -263,7 +233,7 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
             title={tr('Обновить список', 'Refresh list')}
             onClick={() => {
               ;(spaces ? local : remote).refetch()
-              cache.invalidateQueries({ queryKey: ['sample'] })
+              cache.invalidateQueries({ queryKey: ['workspace'] })
             }}
           >
             <RefreshCw />
@@ -286,29 +256,42 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
               </>
             )}
           </div>
-          {rows.map((r, i) => {
-            const m = r.is_active ? history[i].data : null
+          {rows.map((r) => {
+            const m = r.is_active ? snapshot.data?.samples[r.id] : null
+            const ssh = r as SSH
+            const locked = !spaces && snapshot.data?.locked.includes(r.id)
+            const online = statuses[r.id] ?? (ssh.check_code ? ssh.check_code === 'ok' : undefined)
             return (
               <div key={r.id} className={'resource server-card ' + (spaces ? 'allocated' : '')}>
-                <Link to={open(r)} className="row object-name">
-                  {spaces ? <FolderOpen /> : <Server />}
-                  <b>{r.name}</b>
-                </Link>
+                <div className="row object-name">
+                  {spaces ? <FolderOpen /> : <StarHost host={ssh} />}
+                  <Link to={open(r)}>
+                    <b>{r.name}</b>
+                    {!spaces && ssh.project && <small>{ssh.project}</small>}
+                  </Link>
+                </div>
                 <span className="mono">{spaces ? date(r.created_at) : r.host + ':' + r.port}</span>
                 <span
                   className={
-                    'state ' + (!r.is_active ? '' : !spaces && statuses[r.id] === false ? 'bad' : 'good')
+                    'state ' +
+                    (locked || !r.is_active || (!spaces && online === undefined)
+                      ? ''
+                      : !spaces && online === false
+                        ? 'bad'
+                        : 'good')
                   }
                 >
-                  {!r.is_active
-                    ? tr('Отключён', 'Disabled')
-                    : spaces
-                      ? tr('Включён', 'Enabled')
-                      : statuses[r.id] === true
-                        ? tr('Доступен', 'Online')
-                        : statuses[r.id] === false
-                          ? tr('Нет связи', 'Unreachable')
-                          : tr('Разрешён', 'Allowed')}
+                  {locked
+                    ? tr('Лимит', 'Plan limit')
+                    : !r.is_active
+                      ? tr('Отключён', 'Disabled')
+                      : spaces
+                        ? tr('Включён', 'Enabled')
+                        : online === true
+                          ? tr('Проверен', 'Verified')
+                          : online === false
+                            ? tr('Ошибка SSH', 'SSH error')
+                            : tr('Не проверен', 'Unchecked')}
                 </span>
                 {!spaces && (
                   <>
@@ -319,9 +302,9 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
                       </div>
                     ))}
                     <small title={date(m?.timestamp)}>
-                      {history[i].isFetching
+                      {snapshot.isFetching
                         ? '…'
-                        : history[i].isError
+                        : snapshot.isError
                           ? tr('Ошибка', 'Error')
                           : m
                             ? new Date(m.timestamp).toLocaleTimeString(locale)

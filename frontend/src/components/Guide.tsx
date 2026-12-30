@@ -6,16 +6,13 @@ export function Guide({ close }: { close: () => void }) {
       <div className="stack guide">
         <h3>{tr('01 / Подключение по SSH', '01 / Connect via SSH')}</h3>
         <p>
+          {tr('В консоли провайдера Linux выполните', 'In the Linux provider console, run')}{' '}
+          <code>cat /etc/ssh/ssh_host_ed25519_key.pub</code>.{' '}
           {tr(
-            'Сверьте отпечаток ключа хоста с администратором. Добавьте подтверждённую строку OpenSSH в файл',
-            'Verify the host key fingerprint with your administrator. Paste the verified OpenSSH entry into',
+            'Скопируйте строку целиком в поле «Открытый ключ хоста». Сверьте отпечаток с результатом команды',
+            'Paste the whole line in Host public key. Compare the fingerprint with the output of',
           )}{' '}
-          <code>known_hosts</code>{' '}
-          {tr(
-            'в папке CommandX. Для нестандартного порта адрес записывается как',
-            'in the CommandX folder. For a custom port, use',
-          )}{' '}
-          <code>[host]:2222</code>.
+          <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>.
         </p>
         <h3>{tr('02 / Первый сеанс', '02 / First session')}</h3>
         <p>

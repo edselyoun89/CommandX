@@ -4,7 +4,6 @@ from decimal import Decimal
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction as db_transaction
-from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view, permission_classes
@@ -32,10 +31,7 @@ User = get_user_model()
 
 
 def active_workspace(user, pk):
-    available = Q(demo_image='')
-    if settings.LOCAL_MODE:
-        available |= Q(expires_at__gt=timezone.now())
-    return AllocatedServer.objects.filter(available).get(pk=pk, user=user, is_active=True)
+    return AllocatedServer.objects.get(pk=pk, user=user, is_active=True, demo_image='')
 
 
 @api_view(['POST'])
@@ -57,7 +53,7 @@ def buy_subscription(request):
     if subscription_type not in ['pro', 'plus']:
         return Response({'error': 'Некорректный тип подписки'}, status=status.HTTP_400_BAD_REQUEST)
 
-    if not settings.LOCAL_MODE and settings.YOOKASSA_MODE != 'off':
+    if not settings.LOCAL_MODE:
         return Response({'error': 'Используйте оплату заказа'}, status=409)
     price = PLAN_PRICES[subscription_type]
     profile, created = UserProfile.objects.select_for_update().get_or_create(user=request.user)
@@ -244,12 +240,6 @@ def create_allocated_server(request):
         server_root = get_server_root(allocated_server)
         server_root.mkdir(parents=True, exist_ok=True)
 
-        # Создаем README файл
-        readme_path = server_root / 'README.txt'
-        readme_path.write_text(
-            "Файловое пространство CommandX. Команды: pwd, ls, cat.", encoding="utf-8"
-        )
-
         return Response(
             {
                 'message': 'Сервер создан',
@@ -333,12 +323,6 @@ def create_user_allocated_server(request):
         # Создаем директорию для сервера
         server_root = get_server_root(allocated_server)
         server_root.mkdir(parents=True, exist_ok=True)
-
-        # Создаем README файл
-        readme_path = server_root / 'README.txt'
-        readme_path.write_text(
-            "Файловое пространство CommandX. Команды: pwd, ls, cat.", encoding="utf-8"
-        )
 
         return Response(
             {

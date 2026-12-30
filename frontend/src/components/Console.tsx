@@ -1,7 +1,6 @@
 import { tr } from '../locale'
-import { useState, useCallback, useRef, useEffect } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { paymentApi } from '../api/payment'
+import { useState, useRef, useEffect } from 'react'
+import { useMutation } from '@tanstack/react-query'
 import { serversApi } from '../api/servers'
 import { sanitizeError } from '../utils/sanitizeError'
 import { Maximize, Minimize, Plus, Minus, Trash2, CornerDownLeft, Terminal } from 'lucide-react'
@@ -9,7 +8,6 @@ import { Filter, CopyText } from '../ui'
 
 interface ConsoleProps {
   serverId: number
-  serverType?: 'ssh' | 'allocated'
 }
 
 interface ConsoleHistoryItem {
@@ -19,24 +17,7 @@ interface ConsoleHistoryItem {
   directory?: string // Путь, в котором была выполнена команда
 }
 
-const CONSOLE_STORAGE_PREFIX = 'console_history_'
-const CONSOLE_ACTIVITY_PREFIX = 'console_activity_'
-const INACTIVITY_TIMEOUT = 60 * 60 * 1000 // 1 час в миллисекундах
-
-export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) {
-  const demo = serverType === 'allocated'
-  const sample = useQuery({
-    queryKey: ['demo-example', serverId],
-    enabled: demo,
-    retry: false,
-    queryFn: async () => {
-      const result = await paymentApi.allocatedServerListDirectory(serverId, '~')
-      return (
-        result.code === 0 &&
-        result.stdout.split('\n').some((line) => line.startsWith('-') && line.endsWith(' hello.txt'))
-      )
-    },
-  })
+export default function Console({ serverId }: ConsoleProps) {
   const [command, setCommand] = useState('')
   const [history, setHistory] = useState<Array<ConsoleHistoryItem>>([])
   const [commandHistory, setCommandHistory] = useState<string[]>([]) // История только команд для навигации
@@ -45,153 +26,12 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
   const [currentDirectory, setCurrentDirectory] = useState<string>('~') // Текущая рабочая директория
   const outputRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const activityCheckIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-
-  // Функция для сохранения истории в sessionStorage
-  const saveHistory = (newHistory: Array<ConsoleHistoryItem>) => {
-    const storageKey = `${CONSOLE_STORAGE_PREFIX}${serverId}_${serverType}`
-    try {
-      // File content belongs in the open console only, never in the browser's saved history.
-      const saved = demo ? newHistory.filter((row) => /^\s*(pwd|ls)(?:\s|$)/.test(row.command)) : newHistory
-      sessionStorage.setItem(storageKey, JSON.stringify(saved))
-      // Обновляем время последней активности
-      const activityKey = `${CONSOLE_ACTIVITY_PREFIX}${serverId}_${serverType}`
-      sessionStorage.setItem(activityKey, Date.now().toString())
-    } catch (error) {
-      console.error(tr('Ошибка сохранения истории консоли:', 'Failed to save console history'), error)
-    }
-  }
-
-  // Функция для сохранения истории команд
-  const saveCommandHistory = (newCommandHistory: string[]) => {
-    const storageKey = `command_history_${serverId}_${serverType}`
-    try {
-      // Сохраняем только уникальные команды, ограничиваем до 100 последних
-      const uniqueCommands = Array.from(new Set(newCommandHistory)).slice(-100)
-      sessionStorage.setItem(storageKey, JSON.stringify(uniqueCommands))
-    } catch (error) {
-      console.error(tr('Ошибка сохранения истории команд:', 'Failed to save command history'), error)
-    }
-  }
-
-  // Функция для загрузки истории команд
-  const loadCommandHistory = useCallback((): string[] => {
-    const storageKey = `command_history_${serverId}_${serverType}`
-    try {
-      const saved = sessionStorage.getItem(storageKey)
-      if (saved) {
-        return JSON.parse(saved)
-      }
-    } catch (error) {
-      console.error(tr('Ошибка загрузки истории команд:', 'Failed to load command history'), error)
-    }
-    return []
-  }, [serverId, serverType])
-
-  // Функция для загрузки истории из sessionStorage
-  const loadHistory = useCallback((): Array<ConsoleHistoryItem> => {
-    const storageKey = `${CONSOLE_STORAGE_PREFIX}${serverId}_${serverType}`
-    const activityKey = `${CONSOLE_ACTIVITY_PREFIX}${serverId}_${serverType}`
-
-    try {
-      const savedHistory = sessionStorage.getItem(storageKey)
-      const lastActivity = sessionStorage.getItem(activityKey)
-
-      // Проверяем, не прошло ли больше часа с последней активности
-      if (lastActivity) {
-        const lastActivityTime = parseInt(lastActivity, 10)
-        const now = Date.now()
-        const timeSinceActivity = now - lastActivityTime
-
-        if (timeSinceActivity > INACTIVITY_TIMEOUT) {
-          // Прошло больше часа - очищаем историю
-          sessionStorage.removeItem(storageKey)
-          sessionStorage.removeItem(activityKey)
-          return []
-        }
-      }
-
-      if (savedHistory) {
-        return JSON.parse(savedHistory)
-      }
-    } catch (error) {
-      console.error(tr('Ошибка загрузки истории консоли:', 'Failed to load console history'), error)
-    }
-
-    return []
-  }, [serverId, serverType])
-
-  // Загружаем историю при монтировании компонента
+  // The terminal keeps commands and output in memory only. Purge earlier versions' tab caches.
   useEffect(() => {
-    const loadedHistory = loadHistory()
-    if (loadedHistory.length > 0) {
-      setHistory(loadedHistory)
+    for (const key of Object.keys(sessionStorage)) {
+      if (/^(console_history_|console_activity_|command_history_)/.test(key)) sessionStorage.removeItem(key)
     }
-
-    // Загружаем историю команд
-    const loadedCommandHistory = loadCommandHistory()
-    if (loadedCommandHistory.length > 0) {
-      setCommandHistory(loadedCommandHistory)
-    }
-
-    // Проверяем активность каждые 5 минут
-    activityCheckIntervalRef.current = setInterval(
-      () => {
-        const activityKey = `${CONSOLE_ACTIVITY_PREFIX}${serverId}_${serverType}`
-        const lastActivity = sessionStorage.getItem(activityKey)
-
-        if (lastActivity) {
-          const lastActivityTime = parseInt(lastActivity, 10)
-          const now = Date.now()
-          const timeSinceActivity = now - lastActivityTime
-
-          if (timeSinceActivity > INACTIVITY_TIMEOUT) {
-            // Прошло больше часа - очищаем историю
-            const storageKey = `${CONSOLE_STORAGE_PREFIX}${serverId}_${serverType}`
-            const commandHistoryKey = `command_history_${serverId}_${serverType}`
-            sessionStorage.removeItem(storageKey)
-            sessionStorage.removeItem(activityKey)
-            sessionStorage.removeItem(commandHistoryKey)
-            setHistory([])
-            setCommandHistory([])
-          }
-        }
-      },
-      5 * 60 * 1000,
-    ) // Проверяем каждые 5 минут
-
-    return () => {
-      if (activityCheckIntervalRef.current) {
-        clearInterval(activityCheckIntervalRef.current)
-      }
-    }
-  }, [serverId, serverType, loadHistory, loadCommandHistory])
-
-  // Отслеживаем активность пользователя (ввод команды, клики и т.д.)
-  useEffect(() => {
-    const updateActivity = () => {
-      const activityKey = `${CONSOLE_ACTIVITY_PREFIX}${serverId}_${serverType}`
-      sessionStorage.setItem(activityKey, Date.now().toString())
-    }
-
-    // Обновляем активность при различных действиях
-    const handleActivity = () => {
-      updateActivity()
-    }
-
-    // Слушаем события активности
-    window.addEventListener('focus', handleActivity)
-    window.addEventListener('mousedown', handleActivity)
-    window.addEventListener('keydown', handleActivity)
-
-    return () => {
-      window.removeEventListener('focus', handleActivity)
-      window.removeEventListener('mousedown', handleActivity)
-      window.removeEventListener('keydown', handleActivity)
-    }
-  }, [serverId, serverType])
-
-  // Обработчик навигации по истории команд
+  }, [])
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowUp') {
       e.preventDefault()
@@ -245,8 +85,6 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
     mutationFn: async (cmd: string) => {
       // Сохраняем текущую директорию ДО выполнения команды для истории
       const directory = currentDirectory
-      if (serverType === 'allocated')
-        return { ...(await paymentApi.allocatedServerExec(serverId, cmd)), directory }
       const quote = (path: string) => "'" + path.replace(/'/g, "'\\''") + "'"
       const cwd = directory === '~' ? '"$HOME"' : quote(directory)
       const cd = /^cd(?:\s+([^;&|<>]+))?$/.exec(cmd.trim())
@@ -268,9 +106,9 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
       const commandDirectory = data.directory || currentDirectory
       const newHistoryItem: ConsoleHistoryItem = {
         command,
-        output: isCdCommand || !data.stdout ? '' : demo ? data.stdout : sanitizeError(data.stdout),
+        output: isCdCommand || !data.stdout ? '' : data.stdout,
         error: data.stderr
-          ? sanitizeError(data.stderr)
+          ? data.stderr
           : data.success
             ? undefined
             : tr('Команда завершилась с ошибкой', 'Command failed'),
@@ -279,7 +117,6 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
 
       const newHistory = [...history, newHistoryItem].slice(-100)
       setHistory(newHistory)
-      saveHistory(newHistory) // Сохраняем в sessionStorage
 
       // Добавляем команду в историю команд (если её еще нет или она отличается от последней)
       const trimmedCommand = command.trim()
@@ -288,8 +125,7 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
         (commandHistory.length === 0 || commandHistory[commandHistory.length - 1] !== trimmedCommand)
       ) {
         const newCommandHistory = [...commandHistory, trimmedCommand]
-        setCommandHistory(newCommandHistory)
-        saveCommandHistory(newCommandHistory)
+        setCommandHistory(newCommandHistory.slice(-100))
       }
 
       // Сбрасываем индекс истории и команду
@@ -318,7 +154,6 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
 
       const newHistory = [...history, newHistoryItem].slice(-100)
       setHistory(newHistory)
-      saveHistory(newHistory)
 
       // Добавляем команду в историю команд даже при ошибке
       const trimmedCommand = command.trim()
@@ -327,8 +162,7 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
         (commandHistory.length === 0 || commandHistory[commandHistory.length - 1] !== trimmedCommand)
       ) {
         const newCommandHistory = [...commandHistory, trimmedCommand]
-        setCommandHistory(newCommandHistory)
-        saveCommandHistory(newCommandHistory)
+        setCommandHistory(newCommandHistory.slice(-100))
       }
 
       // Сбрасываем индекс истории и команду
@@ -384,8 +218,6 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
       return
     setHistory([])
     setCommandHistory([])
-    saveHistory([])
-    saveCommandHistory([])
     setHistoryIndex(-1)
     filter('')
   }
@@ -433,51 +265,20 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
           </button>
         </div>
       </div>
-      {demo && (
-        <div className="demo-commands row wrap">
-          {[
-            ['pwd', tr('Путь', 'Path')],
-            ['ls', tr('Файлы', 'List files')],
-            ...(sample.data ? [['cat hello.txt', tr('Прочитать пример', 'Read example')]] : []),
-          ].map(([cmd, label]) => (
-            <button
-              type="button"
-              key={cmd}
-              disabled={execMutation.isPending || !!command.trim()}
-              onClick={() => {
-                filter('')
-                execMutation.mutate(cmd)
-              }}
-            >
-              <code>{cmd}</code>
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
-      )}
       <div ref={outputRef} className="console-output" style={{ fontSize: font }} role="log">
         {!history.length ? (
           <div className="stack">
             <Terminal />
-            {demo ? (
-              <p>
-                {tr(
-                  'Нажмите команду выше или введите свою. Доступны pwd, ls и cat. Команды работают только с файлами этой аренды.',
-                  'Try a command above or type your own. Only pwd, ls and cat are available, scoped to this rental.',
-                )}
-              </p>
-            ) : (
-              <p>
-                {tr(
-                  'Введите команду и нажмите Enter. Стрелки ↑ и ↓ открывают историю.',
-                  'Type a command and press Enter. Use ↑ and ↓ for history.',
-                )}
-              </p>
-            )}
+            <p>
+              {tr(
+                'Введите команду и нажмите Enter. Стрелки ↑ и ↓ открывают историю.',
+                'Type a command and press Enter. Use ↑ and ↓ for history.',
+              )}
+            </p>
             <small>
               {tr(
-                'Команды выполняются по отдельности. История сохраняется в этой вкладке. Не вводите секреты.',
-                'Each command runs separately. History is kept in this tab. Never enter secrets.',
+                'Команды выполняются по отдельности. История очищается при закрытии консоли. Не вводите секреты.',
+                'Each command runs separately. History is cleared when you leave the console. Never enter secrets.',
               )}{' '}
             </small>
           </div>
@@ -507,9 +308,7 @@ export default function Console({ serverId, serverType = 'ssh' }: ConsoleProps) 
       >
         <span className="orange">{currentDirectory} $</span>
         <input
-          aria-label={
-            serverType === 'allocated' ? tr('Демо-команда', 'Demo command') : tr('Команда SSH', 'SSH command')
-          }
+          aria-label={tr('Команда SSH', 'SSH command')}
           style={{ fontSize: font }}
           autoComplete="off"
           autoCapitalize="off"

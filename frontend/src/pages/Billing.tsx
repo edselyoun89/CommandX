@@ -100,8 +100,8 @@ export default function Billing({ cloud = false }: { cloud?: boolean }) {
   const result = pending || d.recent.find((o) => o.id === (pay.data?.id || query.get('order')))
   const offer = d.offers.find((o) => o.sku === sku) || d.offers.find((o) => o.available)
   const local = profile?.local_mode
-  const plans = local ? '/billing' : '/subscriptions'
-  const rentals = local ? '/billing/vps' : '/cloud'
+  const plans = '/subscriptions'
+  const rentals = '/cloud'
   function ask(plan: string, amount: string, config?: Offer, renewal?: string) {
     accept(false)
     pay.reset()
@@ -123,8 +123,9 @@ export default function Billing({ cloud = false }: { cloud?: boolean }) {
       </Title>
       <div className="credit-strip row wrap">
         <div>
-          <b className="orange">{d.plan.toUpperCase()}</b>
-          {t('Свои серверы', 'Own servers')} · {d.connections} / {d.limits[d.plan]}{' '}
+          <b className="orange">{local ? t('Локально', 'Local') : d.plan.toUpperCase()}</b>
+          {t('Свои серверы', 'Own servers')} · {d.connections}
+          {!local && ' / ' + d.limits[d.plan]}
           {d.plan !== 'free' && (
             <>
               {' '}
@@ -139,12 +140,9 @@ export default function Billing({ cloud = false }: { cloud?: boolean }) {
       {local ? (
         <p>
           {t(
-            'Предпросмотр. В локальной версии лимиты отключены и деньги не списываются.',
-            'Preview. Local mode has no limits and cannot charge you.',
-          )}{' '}
-          <Link className="orange" to="/subscriptions">
-            {t('Вернуться к демо', 'Back to demo')}
-          </Link>
+            'В локальной установке свои подключения доступны без подписки. Оплата и выдача VPS отключены.',
+            'Local installations allow your own connections without a plan. Checkout and VPS sales are disabled.',
+          )}
         </p>
       ) : (
         d.mode !== 'live' && (
@@ -289,12 +287,12 @@ export default function Billing({ cloud = false }: { cloud?: boolean }) {
                   'A 30-day rental is billed separately from your plan. The term starts at provisioning.',
                 )}
               </p>
-              {d.plan === 'free' && (
+              {d.mode !== 'off' && d.offers.length > 0 && d.plan === 'free' && (
                 <Link className="btn primary" to={plans}>
                   {t('Выбрать PRO или PLUS', 'Choose PRO or PLUS')}
                 </Link>
               )}
-              {!d.approved && (
+              {d.offers.length > 0 && !d.approved && (
                 <p>
                   {t(
                     'Перед первой арендой потребуется проверка аккаунта.',

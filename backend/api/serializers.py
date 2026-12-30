@@ -15,6 +15,12 @@ class ServerSerializer(serializers.ModelSerializer):
             'port',
             'username',
             'auth_type',
+            'project',
+            'favorite',
+            'host_key',
+            'checked_at',
+            'check_code',
+            'check_ms',
             'password',
             'private_key',
             'passphrase',
@@ -23,7 +29,16 @@ class ServerSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ['id', 'is_active', 'created_by', 'created_at', 'updated_at']
+        read_only_fields = [
+            'id',
+            'is_active',
+            'created_by',
+            'created_at',
+            'updated_at',
+            'checked_at',
+            'check_code',
+            'check_ms',
+        ]
         extra_kwargs = {
             'password': {'trim_whitespace': False, 'write_only': True, 'required': False},
             'private_key': {'trim_whitespace': False, 'write_only': True, 'required': False},
@@ -45,12 +60,35 @@ class ServerSerializer(serializers.ModelSerializer):
 
     def validate(self, data):
         old = self.instance
+        if data.get('host_key'):
+            from .host_trust import parse_key
+
+            try:
+                key = parse_key(
+                    data['host_key'],
+                    data.get('host', getattr(old, 'host', '')),
+                    data.get('port', getattr(old, 'port', 22)),
+                )
+            except ValueError as exc:
+                raise serializers.ValidationError(
+                    {'host_key': 'Проверьте открытый ключ хоста и адрес сервера'}
+                ) from exc
+            data['host_key'] = key.get_name() + ' ' + key.get_base64()
         auth = data.get('auth_type', old.auth_type if old else Server.AUTH_PASSWORD)
         required = 'password' if auth == Server.AUTH_PASSWORD else 'private_key'
         changed = not old or any(
             data.get(k, getattr(old, k)) != getattr(old, k)
             for k in ('host', 'port', 'username', 'auth_type')
         )
+        # A credential must never be reused after changing the trusted destination.
+        if old and (data.get('host_key', old.host_key) != old.host_key or changed):
+            changed = True
+            if (
+                data.get('host', old.host) != old.host or data.get('port', old.port) != old.port
+            ) and 'host_key' not in data:
+                data['host_key'] = ''
+        if changed or data.get(required) or data.get('passphrase'):
+            data.update(checked_at=None, check_ms=None, check_code='')
         if not data.get(required):
             if changed or not getattr(old, required):
                 raise serializers.ValidationError({required: 'Введите данные подключения заново'})
@@ -78,6 +116,12 @@ class ServerListSerializer(serializers.ModelSerializer):
             'port',
             'username',
             'auth_type',
+            'project',
+            'favorite',
+            'host_key',
+            'checked_at',
+            'check_code',
+            'check_ms',
             'is_active',
             'created_at',
             'updated_at',

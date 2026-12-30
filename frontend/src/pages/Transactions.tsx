@@ -1,11 +1,8 @@
-import Cloud from './Cloud'
-import { useProfile } from '../ui'
 import { tr } from '../locale'
 import { useQuery } from '@tanstack/react-query'
 import { paymentApi } from '../api/payment'
 import { Title, date, Loading, Failure, Empty } from '../ui'
 export default function Transactions() {
-  const p = useProfile()
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['transactions'],
     queryFn: paymentApi.getTransactions,
@@ -13,8 +10,6 @@ export default function Transactions() {
   return (
     <>
       <Title title={tr('История транзакций', 'Transaction history')} />
-      {p.data?.local_mode && <Cloud mode="history" />}
-      {p.data?.local_mode && <h2 className="account-title">{tr('Основной счёт', 'Main account')}</h2>}
       {isLoading ? (
         <Loading />
       ) : !data ? (

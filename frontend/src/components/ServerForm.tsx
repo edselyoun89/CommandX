@@ -1,8 +1,11 @@
+import HostFingerprint from './HostFingerprint'
+import apiClient from '../api/client'
+import { CopyText } from '../ui'
 import { tr } from '../locale'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { serversApi, type Server, type ServerCreate } from '../api/servers'
-import { Modal, errorText, Failure } from '../ui'
+import { Modal, errorText, Failure, useProfile, useServers } from '../ui'
 export default function ServerForm({
   server: s,
   onClose,
@@ -12,14 +15,28 @@ export default function ServerForm({
   onClose: () => void
   onSuccess: () => void
 }) {
+  const profile = useProfile().data
+  const servers = useServers().data || []
   const [auth, change] = useState(s?.auth_type || 'password'),
     cache = useQueryClient()
+  const [key, setKey] = useState(s?.host_key || '')
   const task = useMutation({
-    mutationFn: (data: ServerCreate) => (s ? serversApi.update(s.id, data) : serversApi.create(data)),
+    gcTime: 0,
+    mutationFn: async (data: ServerCreate) => {
+      const current = await apiClient.get('/ready/').then((res) => res.data?.host_keys)
+      if (!current)
+        throw new Error(
+          tr(
+            'Обновите серверную часть CommandX для сохранения ключей хоста.',
+            'Update the CommandX backend to save host keys.',
+          ),
+        )
+      return s ? serversApi.update(s.id, data) : serversApi.create(data)
+    },
     onSuccess: (data) => {
       cache.setQueryData(['server', String(data.id)], data)
       cache.invalidateQueries({ queryKey: ['servers'] })
-      cache.invalidateQueries({ queryKey: ['sample', data.id] })
+      cache.invalidateQueries({ queryKey: ['workspace'] })
       onSuccess()
     },
   })
@@ -48,12 +65,32 @@ export default function ServerForm({
       >
         <label>
           {tr('Название сервера', 'Server name')}{' '}
-          <input required name="name" maxLength={120} defaultValue={s?.name} placeholder="web-prod-01" />
+          <input required name="name" maxLength={120} defaultValue={s?.name} />
         </label>
+        <label>
+          {tr('Проект', 'Project')}
+          <input
+            name="project"
+            maxLength={48}
+            defaultValue={s?.project}
+            list="known-projects"
+            placeholder={tr('Необязательно', 'Optional')}
+          />
+        </label>
+        <datalist id="known-projects">
+          {[...new Set(servers.map((x) => x.project).filter(Boolean))].map((x) => (
+            <option key={x} value={x} />
+          ))}
+        </datalist>
         <div className="grid host-row">
           <label>
             {tr('Хост', 'Host')}{' '}
-            <input name="host" required placeholder="server.example.org" defaultValue={s?.host} />
+            <input
+              name="host"
+              required
+              placeholder={tr('IP-адрес или домен', 'IP address or domain')}
+              defaultValue={s?.host}
+            />
           </label>
           <label>
             {tr('Порт', 'Port')}{' '}
@@ -74,13 +111,18 @@ export default function ServerForm({
         {auth === 'password' ? (
           <label>
             {tr('Пароль', 'Password')}{' '}
-            <input required={!s} name="password" type="password" autoComplete="new-password" />
+            <input
+              required={!s || auth !== s.auth_type}
+              name="password"
+              type="password"
+              autoComplete="new-password"
+            />
           </label>
         ) : (
           <>
             <label>
               {tr('Приватный ключ', 'Private key')}{' '}
-              <textarea className="mono" name="private_key" required={!s} />
+              <textarea className="mono" name="private_key" required={!s || auth !== s.auth_type} />
             </label>
             <label>
               {tr('Пароль ключа, если есть', 'Key passphrase, if set')}{' '}
@@ -91,17 +133,47 @@ export default function ServerForm({
         {s && (
           <small>
             {tr(
-              'При смене адреса, порта или пользователя введите данные входа заново.',
-              'Re-enter credentials after changing the host, port or user.',
+              'При смене адреса, ключа хоста, порта или пользователя введите данные входа заново.',
+              'Re-enter credentials after changing the host, host key, port or user.',
             )}
           </small>
         )}
+        <label>
+          {tr('Открытый ключ хоста', 'Host public key')}
+          <input
+            name="host_key"
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            required={profile?.local_mode === false}
+            maxLength={2048}
+            spellCheck={false}
+            autoComplete="off"
+          />
+        </label>
+        <HostFingerprint value={key} />
         <small>
           {tr(
-            'Перед подключением добавьте проверенный ключ хоста в',
-            'Before connecting, add the verified host key to',
-          )}{' '}
-          <code>known_hosts</code> {tr('в папке CommandX.', 'in the CommandX folder.')}{' '}
+            'В консоли провайдера на Linux выполните команду и вставьте всю строку из результата.',
+            'Run this in your provider’s Linux console and paste the full output line.',
+          )}
+          <span className="row host-guide">
+            <code>cat /etc/ssh/ssh_host_ed25519_key.pub</code>
+            <CopyText text="cat /etc/ssh/ssh_host_ed25519_key.pub" />
+          </span>
+          {tr(
+            'Перед сохранением сверьте отпечаток SHA256 с результатом второй команды.',
+            'Before saving, compare the SHA256 fingerprint with the output of this command.',
+          )}
+          <span className="row host-guide">
+            <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>
+            <CopyText text="ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub" />
+          </span>
+          {profile?.local_mode &&
+            !key &&
+            tr(
+              'Без ключа здесь вход возможен только при наличии записи в known_hosts панели.',
+              'Leave blank only if the key is already in the panel’s known_hosts file.',
+            )}
         </small>
         {task.isError && <Failure text={errorText(task.error)} />}
         <div className="actions">

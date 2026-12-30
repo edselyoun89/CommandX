@@ -71,7 +71,7 @@ function record(config: { method?: string; url?: string } | undefined, code: num
 }
 apiClient.interceptors.response.use(
   (r) => {
-    localizeNotice(r.data, false, r.config.url?.includes('/allocated/') && r.config.url.endsWith('/exec/'))
+    localizeNotice(r.data)
     record(r.config, r.status, r.data?.success === false)
     return r
   },

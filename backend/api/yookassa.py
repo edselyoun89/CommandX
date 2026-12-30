@@ -2,6 +2,7 @@
 
 import base64
 import json
+import os
 import re
 from http.client import HTTPException, HTTPSConnection
 from urllib.parse import urlsplit
@@ -22,6 +23,7 @@ def enabled():
     return bool(
         not settings.LOCAL_MODE
         and mode in ('test', 'live')
+        and (mode == 'test' or os.getenv('LIVE_CHECKOUT_CONFIRMED') == 'true')
         and settings.YOOKASSA_SHOP_ID.isdigit()
         and settings.YOOKASSA_SECRET.startswith(mode + '_')
         and re.fullmatch(r'https://[a-zA-Z0-9.-]+', settings.CHECKOUT_ORIGIN)

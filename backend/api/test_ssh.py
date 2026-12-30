@@ -2,10 +2,14 @@
 
 import tempfile
 import threading
+from contextlib import contextmanager
+from io import StringIO
 from pathlib import Path
 from socket import socket
 
 import paramiko
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
@@ -85,3 +89,29 @@ class Interoperability(TestCase):
                 done.set()
                 _connection_pool.close_connection(server)
                 thread.join(10)
+
+
+@contextmanager
+def local_ed25519():
+    private = Ed25519PrivateKey.generate().private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.OpenSSH, serialization.NoEncryption()
+    )
+    key = paramiko.Ed25519Key.from_private_key(StringIO(private.decode()))
+    with socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        listener.listen(1)
+        listener.settimeout(12)
+
+        def respond():
+            conn, _ = listener.accept()
+            with paramiko.Transport(conn) as tr:
+                tr.add_server_key(key)
+                tr.start_server(server=Fixture())
+                tr.accept(6)
+
+        thread = threading.Thread(target=respond, daemon=True)
+        thread.start()
+        try:
+            yield key, listener.getsockname()[1]
+        finally:
+            thread.join(12)

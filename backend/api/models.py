@@ -21,6 +21,7 @@ class UserProfile(models.Model):
     otp_pending = EncryptedTextField(blank=True, default='')
     otp_expires_at = models.DateTimeField(null=True, blank=True)
     otp_last_step = models.BigIntegerField(default=-1)
+    seen_notices = models.JSONField(default=list, blank=True)
     email_verified = models.BooleanField(default=False, verbose_name='Email подтвержден')
     email_verification_token = models.CharField(
         max_length=100, null=True, blank=True, verbose_name='Токен подтверждения email'
@@ -66,6 +67,13 @@ def create_user_profile(sender, instance, created, **kwargs):
 
 class Server(models.Model):
     """Модель сервера для подключения по SSH"""
+
+    project = models.CharField(max_length=48, blank=True, default='')
+    favorite = models.BooleanField(default=False)
+    host_key = models.CharField(max_length=2048, blank=True, default='')
+    checked_at = models.DateTimeField(null=True, blank=True)
+    check_code = models.CharField(max_length=24, blank=True, default='')
+    check_ms = models.PositiveIntegerField(null=True, blank=True)
 
     AUTH_PASSWORD = 'password'
     AUTH_PRIVATE_KEY = 'private_key'

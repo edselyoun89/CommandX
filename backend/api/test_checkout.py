@@ -1,4 +1,5 @@
 import json
+import os
 from datetime import timedelta
 from io import StringIO
 from unittest.mock import patch
@@ -35,6 +36,9 @@ OFFER = dict(
 class CheckoutTests(APITestCase):
     def setUp(self):
         cache.clear()
+        consent = patch.dict(os.environ, {'LIVE_CHECKOUT_CONFIRMED': 'true'})
+        consent.start()
+        self.addCleanup(consent.stop)
         self.user = get_user_model().objects.create_user(username='owner')
         self.client.force_authenticate(user=self.user)
         self.status = 'pending'

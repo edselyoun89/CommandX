@@ -5,7 +5,11 @@ RUN npm ci --no-audit
 COPY frontend/ .
 RUN npm run build
 
-FROM python:3.13-slim
+FROM caddy:2-alpine AS edge
+COPY --from=ui /build/dist /srv
+COPY Caddyfile /etc/caddy/Caddyfile
+
+FROM python:3.13-slim AS backend
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY backend/requirements*.txt backend/

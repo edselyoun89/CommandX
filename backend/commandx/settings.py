@@ -24,7 +24,12 @@ Fernet(SSH_ENCRYPTION_KEY)  # fail on invalid keys before accepting requests
 LOCAL_MODE = os.getenv('LOCAL_MODE') == 'true'
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT = not LOCAL_MODE
 SECURE_HSTS_SECONDS = 0 if LOCAL_MODE else 31536000
-SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_PRELOAD = not LOCAL_MODE
+# Only enable this for an isolated application behind the bundled TLS proxy.
+TRUST_EDGE = not LOCAL_MODE and os.getenv('COMMANDX_TRUST_EDGE') == 'true'
+if TRUST_EDGE:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+# The panel does not control every subdomain of the customer's domain.
+SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_PRELOAD = False
 DATA_UPLOAD_MAX_MEMORY_SIZE = 3 * 1024**2
 DATA_UPLOAD_MAX_NUMBER_FILES = 1
 
@@ -152,8 +157,9 @@ REST_FRAMEWORK = {
         'ai': '10/min',
         'checkout': '12/min',
         'notice': '180/min',
+        'ssh_check': '15/min',
     },
-    'NUM_PROXIES': 0,
+    'NUM_PROXIES': 1 if TRUST_EDGE else 0,
 }
 
 # JWT Settings

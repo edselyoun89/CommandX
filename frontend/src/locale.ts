@@ -20,7 +20,14 @@ const notices: Record<string, string> = {
   'Срок настройки истёк. Запросите новый QR-код.': 'Setup timed out. Request a new QR code.',
   'Проверьте код и время устройства': 'Check your code and device time.',
   'Нужен новый код из приложения': 'Enter a fresh code from your authenticator.',
-  'Добавьте проверенный ключ сервера в known_hosts': 'Add the verified host key to known_hosts.',
+  'Добавьте проверенный ключ сервера в настройках подключения': 'Add the verified host key in connection settings.',
+  'Нужен публичный адрес сервера': 'Enter a public server address.',
+  'Ключ хоста изменился': 'The host key has changed.',
+  'Сервер отклонил данные входа': 'The server rejected the credentials.',
+  'Не удалось определить адрес сервера': 'Could not resolve the host address.',
+  'Сервер не ответил вовремя': 'The server timed out.',
+  'Порт SSH недоступен': 'The SSH port is unavailable.',
+  'Проверьте открытый ключ хоста': 'Check the host public key.',
   'Проверьте доступность, ключ хоста и данные входа': 'Check connectivity, host key and credentials.',
   'Введённые данные неверны': 'Invalid credentials.',
   'Подключение отключено': 'The connection is disabled.',
@@ -30,6 +37,8 @@ const notices: Record<string, string> = {
   'Проверьте формат known_hosts': 'Check the format of known_hosts.',
   'Не удалось загрузить приватный ключ. Проверьте формат ключа.':
     'Could not load the private key. Check its format.',
+  'Проверьте открытый ключ хоста и адрес сервера': 'Check the host public key and server address.',
+  'Подключение изменилось. Повторите проверку.': 'The connection changed. Please test again.',
   'Введите данные подключения заново': 'Re-enter the connection details.',
   'Проверьте название': 'Check the name.',
   'Доступно до пяти пространств': 'You can create up to five workspaces.',
@@ -42,7 +51,7 @@ const notices: Record<string, string> = {
   'Файловое пространство поддерживает только pwd, ls и cat. Для оболочки подключите SSH.':
     'Only pwd, ls and cat are available. Use SSH for a shell.',
 }
-export function localizeNotice(data: unknown, failed = false, demoCommand = false) {
+export function localizeNotice(data: unknown, failed = false) {
   if (!english || !data || typeof data !== 'object' || Array.isArray(data)) return
   const values = data as Record<string, unknown>
   function translate(item: unknown): unknown {
@@ -50,7 +59,7 @@ export function localizeNotice(data: unknown, failed = false, demoCommand = fals
     return typeof item === 'string' && Object.hasOwnProperty.call(notices, item) ? notices[item] : item
   }
   for (const key of Object.keys(values)) {
-    if (failed || key === 'message' || key === 'error' || (demoCommand && key === 'stderr'))
+    if (failed || key === 'message' || key === 'error')
       values[key] = translate(values[key])
   }
 }

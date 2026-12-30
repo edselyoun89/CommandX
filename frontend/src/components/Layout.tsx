@@ -1,4 +1,4 @@
-import { useDemo, states } from '../api/demo'
+import Notifications from './Notifications'
 import { tr } from '../locale'
 import { useEffect, useState } from 'react'
 import { Outlet, Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
@@ -36,14 +36,11 @@ export default function Layout() {
     [panel, set] = useState(''),
     [q, search] = useState(''),
     [idx, focus] = useState(0)
-  const { data: demo } = useDemo(!!profile?.local_mode && panel === 'search')
   const nav = [
     { to: '/overview', label: tr('Обзор', 'Overview'), icon: LayoutDashboard },
     { to: '/servers', label: tr('Мои серверы', 'My servers'), icon: Server },
     ...(profile?.local_mode ? [{ to: '/spaces', label: tr('Файлы', 'Files'), icon: FolderOpen }] : []),
-    ...(profile?.local_mode
-      ? [{ to: '/cloud', label: tr('Аренда · демо', 'Rentals · demo'), icon: Cloud }]
-      : [{ to: '/cloud', label: tr('Аренда VPS', 'VPS rentals'), icon: Cloud }]),
+    { to: '/cloud', label: tr('Аренда VPS', 'VPS rentals'), icon: Cloud },
     { to: '/monitoring', label: tr('Мониторинг', 'Monitoring'), icon: Activity },
     { to: '/activity', label: tr('Журнал действий', 'Activity log'), icon: History },
     { to: '/profile', label: tr('Профиль', 'Profile'), icon: UserRound },
@@ -84,19 +81,15 @@ export default function Layout() {
     return () => window.removeEventListener('keydown', key)
   }, [])
   const results = [
-    ...(profile?.local_mode
-      ? (demo?.servers || []).map((s) => ({
-          to: '/cloud/' + s.id,
-          label: s.name + ' · ' + tr('Демо', 'Demo') + ' · ' + states[s.status],
-          icon: Cloud,
-        }))
-      : []),
-    ...servers.map((s) => ({ to: '/servers/' + s.id, label: s.name + ' · ' + s.host, icon: Server })),
+    ...[...servers]
+      .sort((a, b) => Number(b.favorite) - Number(a.favorite))
+      .map((s) => ({
+        to: '/servers/' + s.id,
+        label: [s.name, s.project, s.host].filter(Boolean).join(' · '),
+        icon: Server,
+      })),
     ...spaces.map((s) => ({ to: '/spaces/' + s.id, label: s.name, icon: FolderOpen })),
     { to: '/servers/create', label: tr('Создать подключение', 'New connection'), icon: Server },
-    ...(profile?.local_mode
-      ? [{ to: '/cloud/new', label: tr('Арендовать демо-сервер', 'Rent demo server'), icon: Cloud }]
-      : []),
     ...nav,
   ].filter((x) => x.label.toLowerCase().includes(q.toLowerCase().trim()))
   const links = (
@@ -175,6 +168,7 @@ export default function Layout() {
             <span>{tr('Найти…', 'Search…')}</span>
             <kbd>Ctrl K</kbd>
           </button>
+          <Notifications />
           <div className="row switches">
             <Language />
             <Theme />
@@ -230,7 +224,7 @@ export default function Layout() {
             }}
           >
             <Filter
-              label={tr('Сервер, хост или раздел', 'Server, host or section')}
+              label={tr('Проект, сервер, хост или раздел', 'Project, server, host or section')}
               value={q}
               change={(s) => {
                 search(s)

@@ -156,8 +156,6 @@
     animation: cursor 1.4s ease-in-out 3;
   }
   .page:not(:has(.full)),
-  .demo-content,
-  .demo tbody,
   .size-choice i svg,
   .cloud [role='status'] {
     animation: rise 0.225s ease-out;
@@ -193,8 +191,7 @@
     scale: 0.98;
   }
   .side a,
-  .resource,
-  .demo td {
+  .resource {
     transition:
       background 0.15s,
       color 0.15s;

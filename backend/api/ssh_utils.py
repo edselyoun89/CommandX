@@ -5,6 +5,7 @@
 import io
 import posixpath
 import shlex
+import socket
 import threading
 import time
 from typing import Any
@@ -12,13 +13,16 @@ from typing import Any
 import paramiko
 from django.conf import settings
 
+from .host_trust import RestrictedDestination, parse_key, public_socket
 from .models import AllocatedServer, Server
 
 
 class SSHConnectionError(Exception):
     """Ошибка подключения к серверу"""
 
-    pass
+    def __init__(self, message, code='transport'):
+        super().__init__(message)
+        self.code = code
 
 
 class SSHConnectionPool:
@@ -90,15 +94,44 @@ class SSHClientFactory:
         """
         client = paramiko.SSHClient()
         client.set_missing_host_key_policy(paramiko.RejectPolicy())
+        lookup = server.host if server.port == 22 else f'[{server.host}]:{server.port}'
         known = settings.PROJECT_ROOT / 'known_hosts'
-        if known.exists():
+        if server.host_key:
+            try:
+                key = parse_key(server.host_key)
+                client.get_host_keys().add(lookup, key.get_name(), key)
+            except ValueError as exc:
+                raise SSHConnectionError('Проверьте открытый ключ хоста', 'host_key') from exc
+        elif settings.LOCAL_MODE and known.exists():
             try:
                 client.load_host_keys(str(known))
             except Exception as exc:
-                raise SSHConnectionError("Проверьте формат known_hosts") from exc
-        lookup = server.host if server.port == 22 else f'[{server.host}]:{server.port}'
+                raise SSHConnectionError("Проверьте формат known_hosts", 'host_key') from exc
         if not client.get_host_keys().lookup(lookup):
-            raise SSHConnectionError("Добавьте проверенный ключ сервера в known_hosts")
+            raise SSHConnectionError(
+                "Добавьте проверенный ключ сервера в настройках подключения",
+                "untrusted",
+            )
+
+        sock = None
+
+        def connect(**auth):
+            nonlocal sock
+            if not settings.LOCAL_MODE:
+                sock = public_socket(server.host, server.port, timeout)
+            client.connect(
+                hostname=server.host,
+                port=server.port,
+                username=server.username,
+                sock=sock,
+                timeout=timeout,
+                auth_timeout=timeout,
+                banner_timeout=timeout,
+                channel_timeout=timeout,
+                look_for_keys=False,
+                allow_agent=False,
+                **auth,
+            )
 
         try:
             # Для AllocatedServer не используем SSH - это локальные серверы
@@ -109,18 +142,7 @@ class SSHClientFactory:
                 )
 
             if server.auth_type == Server.AUTH_PASSWORD:
-                client.connect(
-                    hostname=server.host,
-                    port=server.port,
-                    username=server.username,
-                    password=server.password or None,
-                    timeout=timeout,
-                    auth_timeout=timeout,
-                    banner_timeout=timeout,
-                    channel_timeout=timeout,
-                    look_for_keys=False,
-                    allow_agent=False,
-                )
+                connect(password=server.password or None)
             else:
                 # Аутентификация по приватному ключу
                 key_file = io.StringIO(server.private_key)
@@ -149,26 +171,30 @@ class SSHClientFactory:
 
                 if pkey is None:
                     raise SSHConnectionError(
-                        "Не удалось загрузить приватный ключ. Проверьте формат ключа."
+                        "Не удалось загрузить приватный ключ. Проверьте формат ключа.", "credential"
                     )
 
-                client.connect(
-                    hostname=server.host,
-                    port=server.port,
-                    username=server.username,
-                    pkey=pkey,
-                    timeout=timeout,
-                    auth_timeout=timeout,
-                    banner_timeout=timeout,
-                    channel_timeout=timeout,
-                    look_for_keys=False,
-                    allow_agent=False,
-                )
-
+                connect(pkey=pkey)
             return client
 
         except Exception as e:
             client.close()
+            if sock is not None:
+                sock.close()
+            if isinstance(e, SSHConnectionError):
+                raise
+            if isinstance(e, RestrictedDestination):
+                raise SSHConnectionError('Нужен публичный адрес сервера', 'restricted') from e
+            if isinstance(e, paramiko.BadHostKeyException):
+                raise SSHConnectionError('Ключ хоста изменился', 'mismatch') from e
+            if isinstance(e, paramiko.AuthenticationException):
+                raise SSHConnectionError('Сервер отклонил данные входа', 'auth') from e
+            if isinstance(e, socket.gaierror):
+                raise SSHConnectionError('Не удалось определить адрес сервера', 'dns') from e
+            if isinstance(e, TimeoutError):
+                raise SSHConnectionError('Сервер не ответил вовремя', 'timeout') from e
+            if isinstance(e, (ConnectionRefusedError, paramiko.ssh_exception.NoValidConnectionsError)):
+                raise SSHConnectionError('Порт SSH недоступен', 'refused') from e
             raise SSHConnectionError("Проверьте доступность, ключ хоста и данные входа") from e
 
 
@@ -593,21 +619,12 @@ def get_detailed_stats(server: Server | AllocatedServer) -> dict[str, Any]:
     return stats
 
 
-def test_connection(server: Server | AllocatedServer) -> tuple[bool, str]:
-    """
-    Тестирует подключение к серверу
-
-    Args:
-        server: Объект сервера
-
-    Returns:
-        Tuple (success, message)
-    """
+def test_connection(server: Server) -> tuple[str, str]:
     try:
         client = SSHClientFactory.connect(server, timeout=5)
         client.close()
-        return True, "Подключение успешно"
+        return 'ok', "Подключение успешно"
     except SSHConnectionError as e:
-        return False, str(e)
-    except Exception as e:
-        return False, f"Неизвестная ошибка: {str(e)}"
+        return e.code, str(e)
+    except Exception:
+        return 'transport', 'Не удалось установить соединение'

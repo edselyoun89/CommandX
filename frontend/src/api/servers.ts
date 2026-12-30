@@ -2,17 +2,26 @@ import apiClient from './client'
 
 export interface Server {
   id: number
+  project?: string
+  favorite?: boolean
+  host_key?: string
   name: string
   host: string
   port: number
   username: string
   auth_type: 'password' | 'private_key'
+  check_code: string
+  checked_at: string | null
+  check_ms: number | null
   is_active: boolean
   created_at: string
   updated_at: string
 }
 
 export interface ServerCreate {
+  project?: string
+  favorite?: boolean
+  host_key?: string
   name: string
   host: string
   port: number
@@ -111,8 +120,8 @@ export const serversApi = {
     return response.data
   },
   
-  testConnection: async (id: number): Promise<{ success: boolean; message: string }> => {
-    const response = await apiClient.post<{ success: boolean; message: string }>(
+  testConnection: async (id: number) => {
+    const response = await apiClient.post<{ success: boolean; message: string; code:string; elapsed_ms:number;checked_at:string }>(
       `/servers/${id}/test_connection/`
     )
     return response.data
