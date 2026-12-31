@@ -1,0 +1,83 @@
+name: CommandX
+on:
+  push:
+    branches: [main, develop]
+    tags: ['v*.*.*']
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Build, lint and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      PYTHONUTF8: '1'
+      BROWSER_CHANNEL: chromium
+      BROWSER_TEST: '1'
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: |
+          python -m pip install -r backend/requirements-dev.txt
+          python -m pip check
+          npm ci --prefix frontend --no-audit
+      - name: Check Django configuration and migrations
+        run: |
+          python backend/init_env.py
+          python -m ruff check backend
+          python backend/manage.py check
+          python backend/manage.py makemigrations --check --dry-run
+          python backend/manage.py migrate --noinput
+      - name: Check and build the client
+        working-directory: frontend
+        run: |
+          npm run lint
+          npm run build
+      - name: Run isolated API, SSH and browser tests
+        run: |
+          python -m playwright install --with-deps chromium
+          python backend/manage.py test api --noinput
+
+  release:
+    name: Publish verified version
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Publish a release from the annotated version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$VERSION" = "v$(node -p "require('./frontend/package.json').version")"
+          sed -n "/^## $VERSION$/,/^## /{ /^## /d; p; }" CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md"
+          gh release view "$VERSION" >/dev/null 2>&1 || gh release create "$VERSION" --verify-tag --title "CommandX $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
