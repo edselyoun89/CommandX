@@ -32,11 +32,17 @@ class BrowserSmoke(LiveServerTestCase):
         super().setUpClass()
 
     def test_workspace(self):
+        from django.core.cache import cache
+        from django.urls import get_resolver
         from playwright.sync_api import sync_playwright
 
+        cache.clear()
+        self.addCleanup(cache.clear)
+        # Bind the built client routes before isolating known_hosts in the temporary root.
+        self.assertTrue(get_resolver().url_patterns)
         with (
             tempfile.TemporaryDirectory() as root,
-            override_settings(ALLOCATED_SERVERS_ROOT=Path(root)),
+            override_settings(ALLOCATED_SERVERS_ROOT=Path(root), PROJECT_ROOT=Path(root)),
             sync_playwright() as driver,
         ):
             browser = driver.chromium.launch(
@@ -162,7 +168,9 @@ class BrowserSmoke(LiveServerTestCase):
                 for i, value in enumerate(
                     ['SSH workspace', 'Bot team', 'demo.example.org', '22', 'operator', 'offline-only']
                 ):
-                    page.locator('.server-form input').nth(i).fill(value)
+                    field = ('name', 'project', 'host', 'port', 'username', 'password')[i]
+                    page.locator(f'.server-form input[name={field}]').fill(value)
+                page.locator('.host-identity .manual-key summary').click()
                 public = paramiko.RSAKey.generate(2048)
                 key_input = page.locator('.server-form [name=host_key]')
                 imports = page.locator('.server-form input[type=file]')
@@ -237,6 +245,29 @@ class BrowserSmoke(LiveServerTestCase):
                 page.click('button[type=submit]')
                 page.locator('.security-page code').wait_for()
                 self.assertTrue(page.locator('.security-page img').evaluate('el => el.naturalWidth > 0'))
+                import pyotp
+
+                secret = page.locator('.security-page code').inner_text()
+                page.fill('#otp', pyotp.TOTP(secret).now())
+                page.click('.security-page button[type=submit]')
+                page.locator('.recovery-list code').first.wait_for()
+                codes = page.locator('.recovery-list code').all_inner_texts()
+                self.assertEqual(len(set(codes)), 10)
+                with page.expect_download() as downloaded:
+                    page.get_by_role('button', name='Скачать .txt').click()
+                self.assertTrue(downloaded.value.path().read_text().splitlines() == codes)
+                page.get_by_role('button', name='Я сохранил').click()
+                page.wait_for_url('**/login')
+                page.fill('#username', 'smoketest')
+                page.fill('#password', 'Px!7198Snow')
+                page.click('button[type=submit]')
+                page.locator('.second-factor button').click()
+                page.fill('#recovery_code', codes[0])
+                page.click('button[type=submit]')
+                page.wait_for_url('**/overview')
+                page.goto(self.live_server_url + '/security')
+                page.get_by_text('Осталось 9 из 10').wait_for()
+                page.locator('.security-history').get_by_text('Пароль и резервный код').first.wait_for()
                 routes = [
                     '/cloud',
                     '/security',
@@ -290,16 +321,20 @@ class BrowserSmoke(LiveServerTestCase):
 
                 page.get_by_role('button', name='Проверить SSH').click()
                 page.locator('.diagnosis button').click()
-                with local_ed25519() as (public, port):
+                with local_ed25519(connections=2) as (public, port):
                     for field, value in dict(
                         host='127.0.0.1',
                         port=str(port),
                         username='tester',
                         password='test-only',
-                        host_key=f'ssh-ed25519 {public.get_base64()} host',
                     ).items():
                         page.locator(f'.server-form [name={field}]').fill(value)
+                    with page.expect_request('**/api/servers/identity/') as exchange:
+                        page.click('.fetch-host-key')
+                    self.assertEqual(exchange.value.post_data_json, {'host': '127.0.0.1', 'port': port})
                     page.get_by_text(public.fingerprint, exact=True).wait_for()
+                    self.assertFalse(page.locator('.server-form').evaluate('el => el.checkValidity()'))
+                    page.locator('.confirm-key input').check()
                     page.click('.server-form button[type=submit]')
                     page.get_by_text('SSH не проверен', exact=True).wait_for()
                     page.click('.test-btn')
@@ -371,11 +406,14 @@ class BrowserSmoke(LiveServerTestCase):
                 page.fill('#username', 'smoketest')
                 page.fill('#password', 'Px!7198Snow')
                 page.click('button[type=submit]')
+                page.locator('.second-factor button').click()
+                page.fill('#recovery_code', codes[1])
+                page.click('button[type=submit]')
                 page.wait_for_url('**/deposit')
                 page.wait_for_load_state('networkidle')
                 self.assertEqual(errors, [])
             except Exception:
-                print(page.url, page.locator('body').inner_text()[:420], errors)
+                print(page.url, errors)
                 raise
             finally:
                 browser.close()
