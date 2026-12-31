@@ -1,0 +1,179 @@
+.page .security-page {
+  max-width: 1220px;
+  container-type: inline-size;
+}
+.security-page .page-title a {
+  width: fit-content;
+  gap: 6px;
+  color: var(--sub);
+  margin-bottom: 12px;
+}
+.security-page .page-title a:hover {
+  color: var(--accent);
+}
+.security-columns {
+  display: grid;
+  align-items: start;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1.65fr) minmax(290px, 1fr);
+}
+.page .security-columns article {
+  gap: 0;
+  min-width: 0;
+  padding: 0 clamp(16px, 2cqi, 28px);
+}
+.security-columns .security-settings section {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px;
+  border: none;
+  border-radius: 0;
+  padding: 24px 0;
+  background: none;
+}
+.security-columns .security-settings section + section,
+.security-history li {
+  border-top: 1px solid var(--line);
+}
+.security-settings section > svg {
+  background: var(--high);
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: 12px;
+  color: var(--accent);
+}
+.security-settings h2 {
+  font-size: 18px;
+}
+.security-settings span {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.security-settings section button {
+  align-self: center;
+  min-height: 42px;
+}
+.security-columns p {
+  font-size: 14px;
+}
+.security-history h2 {
+  margin: 24px 0 8px;
+  gap: 9px;
+}
+.security-history h2 svg {
+  color: var(--accent);
+}
+.security-history ol {
+  margin: 18px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.security-history li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding-block: 15px;
+}
+.security-history li svg {
+  color: var(--sub);
+  align-self: flex-start;
+  margin-top: 3px;
+}
+.security-history time,
+.security-history small {
+  display: block;
+  color: var(--sub);
+  font-size: 13px;
+  margin-top: 3px;
+}
+.security-history button {
+  margin-bottom: 16px;
+}
+.security-history button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.security-page .security-form {
+  background: var(--panel);
+  border-radius: 14px;
+  max-width: 560px;
+}
+.security-form code,
+.recovery-list code {
+  user-select: all;
+  padding: 10px 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.second-factor {
+  display: grid;
+  gap: 7px;
+}
+.second-factor input {
+  font: 16px var(--mono);
+  min-height: 46px;
+}
+.second-factor .text {
+  justify-self: start;
+  text-align: left;
+  min-height: 36px;
+}
+.recovery-sheet {
+  width: min(94%, 640px);
+  margin: clamp(12px, 6vh, 60px) auto;
+  outline: none;
+}
+.recovery-sheet article {
+  background: var(--panel);
+  padding: clamp(16px, 4vw, 36px);
+  border: 1px solid var(--line);
+}
+.recovery-sheet .eyebrow {
+  color: var(--accent);
+}
+.recovery-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 8px;
+}
+.recovery-sheet button {
+  min-height: 44px;
+  flex: 1 1 170px;
+}
+@container (max-width: 850px) {
+  .security-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width: 565px) {
+  .security-columns .security-settings section {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+    padding: 18px 0;
+  }
+  .security-settings section > svg {
+    width: 32px;
+    height: 32px;
+    padding: 6px;
+  }
+  .security-settings section button {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+@container (max-width: 320px) {
+  .security-columns .security-settings section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .security-settings section > svg {
+    display: none;
+  }
+  .security-settings section button {
+    grid-column: 1;
+  }
+}

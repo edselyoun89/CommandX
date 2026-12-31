@@ -24,7 +24,10 @@ class PublicTokenObtainPairView(TokenObtainPairView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         if serializer.validated_data.get('verification_required'):
-            return begin_verification(request, user=serializer.user)
+            response = begin_verification(request, user=serializer.user)
+            if response.status_code >= 400 and request.data.get('recovery_code'):
+                response.data['recovery_consumed'] = True
+            return response
         return Response(serializer.validated_data)
 
 
