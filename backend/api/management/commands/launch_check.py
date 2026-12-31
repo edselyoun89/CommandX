@@ -3,7 +3,9 @@
 import os
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
+from django.core.validators import validate_email
 from django.db import connection
 
 from api import rentals, yookassa
@@ -21,6 +23,14 @@ def problems():
         or settings.CHECKOUT_ORIGIN != 'https://' + settings.ALLOWED_HOSTS[0]
     ):
         errors.append('Use one explicit domain matching CHECKOUT_ORIGIN.')
+    if not all((settings.EMAIL_HOST, settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)):
+        errors.append('Configure authenticated SMTP for verification emails.')
+    if settings.EMAIL_SECURITY not in ('starttls', 'ssl') or not 1 <= settings.EMAIL_PORT <= 65535:
+        errors.append('Check EMAIL_PORT and EMAIL_SECURITY (starttls or ssl).')
+    try:
+        validate_email(settings.DEFAULT_FROM_EMAIL)
+    except ValidationError:
+        errors.append('Set DEFAULT_FROM_EMAIL to a verified sender address.')
     if len(settings.SECRET_KEY) < 50 or settings.SECRET_KEY.startswith('django-insecure-'):
         errors.append('Use a unique strong secret.')
     if not (

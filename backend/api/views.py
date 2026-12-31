@@ -36,6 +36,7 @@ from .ssh_utils import (
     upload_file,
     write_file,
 )
+from .verification import begin_verification
 
 User = get_user_model()
 
@@ -577,7 +578,7 @@ class RegisterView(APIView):
 
         if not email:
             errors['email'] = 'Email обязателен'
-        elif '@' not in email or '.' not in email.split('@')[1]:
+        elif len(email) > 254 or '@' not in email or '.' not in email.split('@')[1]:
             errors['email'] = 'Введите корректный email адрес'
         elif User.objects.filter(email__iexact=email).exists():
             errors['email'] = 'Пользователь с таким email уже существует'
@@ -599,6 +600,9 @@ class RegisterView(APIView):
 
         if errors:
             return Response(errors, status=status.HTTP_400_BAD_REQUEST)
+
+        if not settings.LOCAL_MODE:
+            return begin_verification(request, username=username, email=email, password=password)
 
         # Создание пользователя
         try:
@@ -695,7 +699,10 @@ class UserProfileView(APIView):
             new_email = (
                 serializers.EmailField(max_length=254).run_validation(request.data['email']).lower()
             )
-            if new_email and '@' in new_email:
+            if not settings.LOCAL_MODE:
+                if new_email != user.email.strip().lower():
+                    return Response({'email': 'Изменение почты недоступно'}, status=400)
+            elif new_email and '@' in new_email:
                 if User.objects.filter(email__iexact=new_email).exclude(id=user.id).exists():
                     return Response(
                         {'email': 'Пользователь с таким email уже существует'},
@@ -719,8 +726,9 @@ class UserProfileView(APIView):
                     profile.avatar.delete(save=False)
                 profile.avatar = None
 
-        user.save(update_fields=['username', 'email'])
-        profile.save(update_fields=['avatar', 'email_verified'])
+        # A concurrent profile edit must not overwrite hosted email verification.
+        user.save(update_fields=['username', 'email'] if settings.LOCAL_MODE else ['username'])
+        profile.save(update_fields=['avatar', 'email_verified'] if settings.LOCAL_MODE else ['avatar'])
 
         avatar_url = None
         if profile.avatar:

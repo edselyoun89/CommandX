@@ -114,6 +114,14 @@ class BrowserSmoke(LiveServerTestCase):
                 self.assertEqual(page.locator('.pick-price .chosen b').inner_text(), 'PRO')
                 page.locator('.qty input').press('End')
                 self.assertEqual(page.locator('.pick-price .chosen b').inner_text(), 'PLUS')
+                stage = page.locator('.orbit-stage').element_handle()
+                page.locator('header .enter').click()
+                page.locator('#username').wait_for()
+                page.locator('a[href="/register"]').first.click()
+                page.locator('#password_confirm').wait_for()
+                page.locator('header .brand').click()
+                page.locator('.landing .hero').wait_for()
+                self.assertTrue(stage.evaluate("el => el === document.querySelector('.orbit-stage')"))
                 inspect_layout('/login')
                 inspect_layout('/register')
                 for field, value in [
@@ -372,6 +380,75 @@ class BrowserSmoke(LiveServerTestCase):
             finally:
                 browser.close()
 
+    @override_settings(
+        LOCAL_MODE=False,
+        CHECKOUT_ORIGIN='https://panel.example.org',
+        EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+        DEFAULT_FROM_EMAIL='verify@example.org',
+    )
+    def test_email_registration_and_link(self):
+        import re
+
+        from django.core import mail
+        from django.core.cache import cache
+        from playwright.sync_api import sync_playwright
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        with sync_playwright() as driver:
+            browser = driver.chromium.launch(
+                channel=os.getenv('BROWSER_CHANNEL', 'chrome'), headless=True
+            )
+            try:
+                for method in ('code', 'link'):
+                    page = browser.new_page(viewport={'width': 390, 'height': 820})
+                    page.set_default_timeout(8000)
+                    page.route(
+                        '**/*',
+                        lambda route: (
+                            route.continue_()
+                            if route.request.url.startswith(self.live_server_url + '/')
+                            else route.abort()
+                        ),
+                    )
+                    page.goto(self.live_server_url + '/register?next=/billing')
+                    name = f'email-{method}'
+                    password = 'Shop!8413_test'
+                    for key, value in {
+                        'username': name,
+                        'email': f'{name}@example.org',
+                        'password': password,
+                        'password_confirm': password,
+                    }.items():
+                        page.fill('#' + key, value)
+                    page.click('button[type=submit]')
+                    page.wait_for_selector('#email-code')
+                    self.assertIsNone(page.evaluate("sessionStorage.getItem('access_token')"))
+                    body = mail.outbox[-1].body
+                    if method == 'code':
+                        page.locator('header .lang').click()
+                        page.wait_for_selector('html[lang=en] #email-code')
+                        page.fill('#email-code', re.search(r'(?m)^([0-9]{6})$', body)[1])
+                    else:
+                        fragment = re.search(r'/verify-email#\S+', body)[0]
+                        page.goto(self.live_server_url + fragment)
+                        page.wait_for_selector('.verify-email form')
+                        page.wait_for_function('!location.hash')
+                        page.locator('header .lang').click()
+                        page.wait_for_selector('html[lang=en] .verify-email form')
+                        page.wait_for_function('!location.hash')
+                    page.click('button[type=submit]')
+                    page.locator('.verify-email [role=status]').wait_for()
+                    self.assertIsNone(page.evaluate("sessionStorage.getItem('access_token')"))
+                    page.locator('.verify-email a').click()
+                    page.fill('#username', name)
+                    page.fill('#password', password)
+                    page.click('button[type=submit]')
+                    page.wait_for_url('**/billing')
+                    page.close()
+            finally:
+                browser.close()
+
     def test_checkout(self):
         # Exercise the hosted UI without external traffic, card data or real entitlements.
         from unittest.mock import patch
@@ -380,9 +457,11 @@ class BrowserSmoke(LiveServerTestCase):
 
         from .models import CheckoutOrder
 
-        get_user_model().objects.create_user(
-            username='client', password='TestForShop-692', is_staff=True
+        client = get_user_model().objects.create_user(
+            username='client', password='TestForShop-692', is_staff=True, email='client@example.org'
         )
+        client.profile.email_verified = True
+        client.profile.save(update_fields=['email_verified'])
         from playwright.sync_api import sync_playwright
 
         def confirmed(order):

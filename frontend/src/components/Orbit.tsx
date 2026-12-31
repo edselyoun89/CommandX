@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { MoveHorizontal, Pause, Play, ZoomIn, ZoomOut } from 'lucide-react'
 import { tr } from '../locale'
 import type { mountOrbit } from './orbitScene'
 import './Orbit.css'
 
-export default function Orbit() {
+export default memo(function Orbit() {
   const host = useRef<HTMLDivElement>(null)
   const controller = useRef<ReturnType<typeof mountOrbit> | null>(null)
   const [ready, setReady] = useState(false)
@@ -100,4 +100,4 @@ export default function Orbit() {
       )}
     </div>
   )
-}
+})

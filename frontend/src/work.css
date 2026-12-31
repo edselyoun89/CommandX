@@ -32,22 +32,6 @@
 .stack .page-title {
   margin-bottom: 14px;
 }
-.auth-page {
-  width: min(1160px, 90%);
-  margin: auto;
-}
-.auth-page header {
-  height: 80px;
-  border-bottom: 1px solid var(--line);
-}
-.auth-page main {
-  display: grid;
-  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
-  align-items: center;
-  gap: 8vw;
-  min-height: calc(94dvh - 80px);
-  padding: 56px 0;
-}
 .auth-page h1 {
   font-size: clamp(28px, 3vw, 40px);
   margin-bottom: 12px;
@@ -565,17 +549,8 @@ body:has(.console.full) {
   overflow-wrap: anywhere;
 }
 @media (max-width: 860px) {
-  .account-grid,
-  .auth-page main {
+  .account-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .auth-page main > div {
-    width: min(420px, 100%);
-    margin: auto;
-  }
-  .auth-page main {
-    min-height: 0;
-    padding: 50px 0;
   }
   .files tr > *:nth-child(5) {
     display: none;
@@ -647,9 +622,6 @@ body:has(.console.full) {
   }
   .host-info {
     margin-top: -16px;
-  }
-  .auth-page header {
-    height: 68px;
   }
   .tabs button {
     font-size: 13px;

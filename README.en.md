@@ -14,6 +14,10 @@ Use Python 3.13, Node.js 24 and npm. The first launch installs dependencies and 
 - **Linux** — run `bash start.sh` from the project directory.
 - Open [the local panel](http://127.0.0.1:8765/), select **EN** and create an account. Leave the launcher running. Press Ctrl+C to stop.
 
+## Verify an email address
+
+Local sign-up works offline. A hosted installation requires [SMTP and an HTTPS origin](DEPLOY.md). New accounts and existing users with unverified addresses receive a six-digit code and a link. Use either in the browser that requested the email within ten minutes, then sign in. Email verification does not replace authenticator-based two-factor protection.
+
 ## Connect a host
 
 Open **My servers → Add server** and provide the address, port and SSH login details. Obtain the public host key from a trusted provider console and compare the SHA256 fingerprint independently. Save and select **Test SSH**. Use **Ctrl+K** to jump to a server, folder or page.

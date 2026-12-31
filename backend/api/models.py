@@ -65,6 +65,24 @@ def create_user_profile(sender, instance, created, **kwargs):
         UserProfile.objects.create(user=instance)
 
 
+class EmailVerification(models.Model):
+    """One current challenge and one send budget per normalized address."""
+
+    email = models.EmailField(unique=True)
+    challenge = models.UUIDField(unique=True, default=uuid.uuid4)
+    user = models.ForeignKey(User, null=True, on_delete=models.CASCADE)
+    username = models.CharField(max_length=150)
+    password_hash = models.CharField(max_length=128, blank=True)
+    browser_hash = models.CharField(max_length=64)
+    code_hash = models.CharField(max_length=64)
+    token_hash = models.CharField(max_length=64)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    expires_at = models.DateTimeField()
+    sent_at = models.DateTimeField(db_index=True)
+    window_start = models.DateTimeField()
+    send_count = models.PositiveSmallIntegerField(default=0)
+
+
 class Server(models.Model):
     """Модель сервера для подключения по SSH"""
 

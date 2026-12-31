@@ -1,9 +1,16 @@
 name: commandx-hosted
+x-mail: &mail
+  EMAIL_HOST: ${EMAIL_HOST:?missing SMTP server}
+  EMAIL_PORT: ${EMAIL_PORT:-587}
+  EMAIL_SECURITY: ${EMAIL_SECURITY:-starttls}
+  EMAIL_HOST_USER: ${EMAIL_HOST_USER:?missing SMTP username}
+  EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:?missing SMTP password}
+  DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:?missing verified sender}
 x-service: &service
   build:
     context: .
     target: backend
-  environment:
+  environment: &shared
     LOCAL_MODE: "false"
     DEBUG: "false"
     COMMANDX_TRUST_EDGE: "true"
@@ -41,12 +48,16 @@ services:
       retries: 20
   migrate:
     <<: *service
+    environment:
+      <<: [*shared, *mail]
     depends_on:
       database:
         condition: service_healthy
     command: ["sh", "-ec", "python manage.py check --deploy && python manage.py migrate --noinput && python manage.py launch_check"]
   app:
     <<: *service
+    environment:
+      <<: [*shared, *mail]
     restart: unless-stopped
     depends_on:
       migrate:

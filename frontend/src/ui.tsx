@@ -57,6 +57,7 @@ export function Language() {
       aria-label={english ? 'Переключить на русский' : 'Switch to English'}
       onClick={() => {
         localStorage.setItem('cx-lang', english ? 'ru' : 'en')
+        window.dispatchEvent(new Event('commandx:language-reload'))
         window.location.reload()
       }}
     >
