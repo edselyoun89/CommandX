@@ -160,6 +160,7 @@ REST_FRAMEWORK = {
         'checkout': '12/min',
         'notice': '180/min',
         'ssh_check': '15/min',
+        'host_identity': '6/min',
     },
     'NUM_PROXIES': 1 if TRUST_EDGE else 0,
 }

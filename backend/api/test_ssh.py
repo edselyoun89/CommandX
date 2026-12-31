@@ -92,7 +92,7 @@ class Interoperability(TestCase):
 
 
 @contextmanager
-def local_ed25519():
+def local_ed25519(connections=1, extra_key=None):
     private = Ed25519PrivateKey.generate().private_bytes(
         serialization.Encoding.PEM, serialization.PrivateFormat.OpenSSH, serialization.NoEncryption()
     )
@@ -103,11 +103,21 @@ def local_ed25519():
         listener.settimeout(12)
 
         def respond():
-            conn, _ = listener.accept()
-            with paramiko.Transport(conn) as tr:
-                tr.add_server_key(key)
-                tr.start_server(server=Fixture())
-                tr.accept(6)
+            for _ in range(connections):
+                try:
+                    conn, _ = listener.accept()
+                except TimeoutError:
+                    return
+                with paramiko.Transport(conn) as tr:
+                    tr.add_server_key(key)
+                    if extra_key:
+                        tr.add_server_key(extra_key)
+                    try:
+                        tr.start_server(server=Fixture())
+                        tr.accept(6)
+                    except (EOFError, ConnectionResetError):
+                        # A key-only client closes as soon as it has the public key.
+                        continue
 
         thread = threading.Thread(target=respond, daemon=True)
         thread.start()
