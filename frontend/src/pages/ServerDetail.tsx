@@ -63,7 +63,7 @@ export default function Detail({ serverType = 'ssh' }: { serverType?: 'allocated
     }
   }
   return (
-    <div className="stack" key={serverType + id}>
+    <div className="stack server-detail" key={serverType + id}>
       <Link className="row muted" to={local ? '/spaces' : '/servers'}>
         <ArrowLeft />
         {local ? tr('Файловые пространства', 'File workspaces') : tr('Мои серверы', 'My servers')}
@@ -92,7 +92,16 @@ export default function Detail({ serverType = 'ssh' }: { serverType?: 'allocated
           </Title>
           <div className="row wrap host-info">
             {(!local || !host.is_active) && (
-              <span className={'state ' + (host.is_active && ssh.data?.check_code === 'ok' ? 'good' : '')}>
+              <span
+                className={
+                  'state ' +
+                  (host.is_active && ssh.data?.check_code === 'ok'
+                    ? 'good'
+                    : ssh.data?.checked_at && host.is_active
+                      ? 'bad'
+                      : '')
+                }
+              >
                 {!host.is_active
                   ? tr('Доступ отключён', 'Access disabled')
                   : !ssh.data?.checked_at

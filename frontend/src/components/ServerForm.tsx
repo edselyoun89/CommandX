@@ -1,3 +1,4 @@
+import { Eye, EyeOff } from 'lucide-react'
 import { ImportHostKey } from './ImportHostKey'
 import HostFingerprint from './HostFingerprint'
 import apiClient from '../api/client'
@@ -20,6 +21,7 @@ export default function ServerForm({
   const servers = useServers().data || []
   const [auth, change] = useState(s?.auth_type || 'password'),
     cache = useQueryClient()
+  const [reveal, showPassword] = useState(false)
   const [key, setKey] = useState(s?.host_key || '')
   const task = useMutation({
     gcTime: 0,
@@ -106,7 +108,13 @@ export default function ServerForm({
         </label>
         <label>
           {tr('Способ входа', 'Authentication')}{' '}
-          <select value={auth} onChange={(e) => change(e.target.value as Server['auth_type'])}>
+          <select
+            value={auth}
+            onChange={(e) => {
+              showPassword(false)
+              change(e.target.value as Server['auth_type'])
+            }}
+          >
             <option value="password">{tr('Пароль', 'Password')}</option>
             <option value="private_key">{tr('SSH-ключ', 'SSH key')}</option>
           </select>
@@ -114,12 +122,30 @@ export default function ServerForm({
         {auth === 'password' ? (
           <label>
             {tr('Пароль', 'Password')}{' '}
-            <input
-              required={!s || auth !== s.auth_type}
-              name="password"
-              type="password"
-              autoComplete="new-password"
-            />
+            <span className="ssh-password">
+              <input
+                required={!s || auth !== s.auth_type}
+                name="password"
+                type={reveal ? 'text' : 'password'}
+                placeholder={
+                  s?.auth_type === 'password'
+                    ? tr('Оставьте пустым, чтобы сохранить пароль', 'Leave empty to keep password')
+                    : undefined
+                }
+                autoComplete="new-password"
+              />
+              <button
+                type="button"
+                className="icon ghost"
+                aria-pressed={reveal}
+                aria-label={
+                  reveal ? tr('Скрыть пароль', 'Hide password') : tr('Показать пароль', 'Show password')
+                }
+                onClick={() => showPassword(!reveal)}
+              >
+                {reveal ? <EyeOff /> : <Eye />}
+              </button>
+            </span>
           </label>
         ) : (
           <>
@@ -142,7 +168,14 @@ export default function ServerForm({
           </small>
         )}
         <label>
-          {tr('Открытый ключ хоста', 'Host public key')}
+          <span>
+            {tr('Открытый ключ хоста', 'Host public key')}{' '}
+            <small>
+              {profile?.local_mode
+                ? tr('· для проверки SSH', '· for SSH verification')
+                : tr('· обязательно', '· required')}
+            </small>
+          </span>
           <input
             name="host_key"
             value={key}

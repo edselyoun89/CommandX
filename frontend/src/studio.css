@@ -32,7 +32,7 @@
   border-block: 1px solid var(--line);
   margin-bottom: 30px;
 }
-.ops-totals > div {
+.ops-totals > a {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -40,13 +40,13 @@
   padding: 24px clamp(16px, 2vw, 36px);
   position: relative;
 }
-.ops-totals > div:first-child {
+.ops-totals > a:first-child {
   padding-left: 0;
 }
-.ops-totals > div:last-child {
+.ops-totals > a:last-child {
   padding-right: 0;
 }
-.ops-totals > div + div:before {
+.ops-totals > a + a:before {
   content: '';
   position: absolute;
   top: 24px;
@@ -336,12 +336,12 @@
   }
 }
 @media (max-width: 1180px) {
-  .ops-totals > div {
+  .ops-totals > a {
     align-items: flex-start;
     flex-direction: column;
     gap: 8px;
   }
-  .ops-totals > div span {
+  .ops-totals > a span {
     font-size: 14px;
   }
   .ops-list article {
@@ -370,16 +370,16 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     margin-bottom: 18px;
   }
-  .ops-totals > div {
+  .ops-totals > a {
     padding: 14px 0 14px 18px;
   }
-  .ops-totals > div:nth-child(odd) {
+  .ops-totals > a:nth-child(odd) {
     padding-left: 0;
   }
-  .ops-totals > div:nth-child(3):before {
+  .ops-totals > a:nth-child(3):before {
     display: none;
   }
-  .ops-totals > div:nth-child(n + 3) {
+  .ops-totals > a:nth-child(n + 3) {
     border-top: 1px solid var(--line);
   }
   .ops-totals span {
@@ -438,7 +438,7 @@
   .top .crumb + svg {
     display: none;
   }
-  .ops-totals > div span {
+  .ops-totals > a span {
     font-size: 12px;
   }
   .ops-totals span svg {

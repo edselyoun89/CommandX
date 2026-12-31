@@ -107,7 +107,9 @@ export default function Security() {
           <>
             <p>
               {tr('Двухфакторная аутентификация', 'Two-factor authentication')}{' '}
-              <strong>{enabled ? tr('включена', 'enabled') : tr('выключена', 'disabled')}</strong>
+              <strong className={enabled ? 'good' : 'security-off'}>
+                {enabled ? tr('включена', 'enabled') : tr('выключена', 'disabled')}
+              </strong>
             </p>
             {actions.map((item) => (
               <section key={item.id}>
@@ -115,7 +117,9 @@ export default function Security() {
                   <h2>{item.label}</h2>
                   <p>{item.text}</p>
                 </div>
-                <button onClick={() => reset(item.id)}>{tr('Настроить', 'Configure')}</button>
+                <button title={item.label} onClick={() => reset(item.id)}>
+                  {tr('Настроить', 'Configure')}
+                </button>
               </section>
             ))}
           </>

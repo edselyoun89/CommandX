@@ -1,0 +1,503 @@
+/* Orbit workspace. Primary actions are deliberately static while a request is pending. */
+.nav-caption {
+  display: block;
+  padding: 12px 12px 10px;
+  color: var(--muted);
+  font: 11px var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.nav-finance {
+  width: 100%;
+  padding: 10px 12px;
+  gap: 12px;
+  justify-content: flex-start;
+  font-weight: 550;
+  min-height: 42px;
+}
+.nav-finance svg:last-child {
+  margin-left: auto;
+  width: 15px;
+}
+.nav-finance[aria-expanded='true'] svg:last-child {
+  transform: rotate(90deg);
+}
+.nav-finance[aria-expanded='true'],
+nav:has(.nav-ledger a.active) .nav-finance {
+  color: var(--accent);
+}
+.nav-ledger {
+  padding-left: 12px;
+  margin-left: 19px;
+  border-left: 1px solid var(--line);
+  margin-block: 4px;
+}
+.side nav .nav-ledger a {
+  font-size: 13px;
+  padding: 8px;
+  min-height: 36px;
+}
+.compact .side .nav-ledger {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.compact .side nav .nav-ledger a {
+  padding-left: 12px;
+}
+.side nav a,
+.drawer nav a {
+  position: relative;
+}
+.side nav a.active:before,
+.drawer nav a.active:before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 24%;
+  height: 52%;
+  border-radius: 5px;
+  width: 3px;
+  background: var(--accent);
+}
+.side .side-end {
+  border-top: 1px solid var(--line);
+}
+.workspace .top {
+  background: var(--bg);
+}
+.shell .top .quick {
+  border-color: var(--line);
+  min-height: 38px;
+  border-radius: 22px;
+  padding-inline: 16px;
+  background: var(--panel);
+}
+.shell .top .quick:hover {
+  border-color: var(--edge);
+}
+.shell .page-title h1 {
+  font-size: clamp(28px, 2.7vw, 44px);
+}
+.page .page-title .primary,
+.ops-title .primary {
+  border-radius: 28px;
+  padding-inline: 19px;
+  min-height: 44px;
+}
+.page .ops-totals {
+  gap: clamp(8px, 1vw, 18px);
+  border: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.page .ops-totals > a {
+  padding: clamp(15px, 1.55vw, 26px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  isolation: isolate;
+  overflow: hidden;
+}
+.page .ops-totals > a:before,
+.page .ops-totals > a:after {
+  content: '';
+  position: absolute;
+  inset: auto -27px -19px auto;
+  width: 48%;
+  height: 64%;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  transform: rotate(-25deg);
+  z-index: -1;
+}
+.page .ops-totals > a:after {
+  bottom: -31px;
+  right: -5px;
+  transform: rotate(-39deg);
+}
+.page .ops-totals > a > svg {
+  position: absolute;
+  top: 16px;
+  right: 14px;
+  width: 16px;
+  color: var(--muted);
+}
+.page .ops-totals a:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.page .ops-totals a span {
+  font-size: clamp(13px, 1vw, 16px);
+  font-weight: 600;
+  gap: 8px;
+}
+.page .ops-totals strong {
+  font:
+    620 clamp(28px, 2.85vw, 50px)/1 'Manrope Variable',
+    sans-serif;
+  letter-spacing: -0.05em;
+}
+.page .ops-totals .attention strong,
+.page .ops-totals .attention span svg {
+  color: var(--red);
+}
+.page .ops-totals .attention {
+  border-color: color-mix(in srgb, var(--red) 40%, var(--line));
+}
+.ops-list .host-failed .last-check .bad {
+  color: var(--red);
+}
+.page .ops-sub h2,
+.page .ops-sub .notice-trigger,
+.load-panel h2 {
+  font-size: 19px;
+  font-weight: 650;
+}
+.page .ops-columns {
+  gap: clamp(20px, 2vw, 40px);
+  grid-template-columns: minmax(0, 1fr) minmax(295px, 30%);
+}
+.page .ops-aside {
+  border-left: 0;
+  padding: 0;
+}
+.ops-title .eyebrow {
+  color: var(--sub);
+}
+.ops-aside .ops-sub,
+.ops-aside .inbox {
+  margin-inline: 2px;
+}
+.load-panel {
+  padding: 20px;
+  margin-bottom: 26px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 16px;
+  display: grid;
+  gap: 12px;
+}
+.load-panel p {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.load-panel a {
+  font-size: 14px;
+  color: var(--accent);
+}
+.load-panel .load-empty {
+  width: 42px;
+  height: 42px;
+  stroke-width: 1.15;
+  color: var(--accent);
+}
+.load-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.load-grid a {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  text-align: center;
+}
+.load-grid a:nth-child(2) {
+  color: var(--green);
+}
+.load-grid a:nth-child(3) {
+  color: var(--blue);
+}
+.load-grid span {
+  font: 12px var(--mono);
+  color: var(--sub);
+}
+.load-grid small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+.dial {
+  position: relative;
+  margin: auto;
+  width: min(100%, 108px);
+}
+.dial b {
+  position: absolute;
+  inset: 30% 0 0;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  font: 500 14px var(--mono);
+}
+.dial svg {
+  width: 100%;
+  height: auto;
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke: currentColor;
+}
+.dial path:first-child {
+  stroke: var(--line);
+}
+.shell .ops-list article .row a {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--sub);
+}
+.shell .ops-list article .row a:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.page .tools {
+  padding-block: 10px;
+  margin-bottom: 20px;
+}
+.tools .icon[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.page .resource.server-card,
+.page .box,
+.page .table,
+.page .first-run,
+.security-page article {
+  border-radius: 14px;
+}
+.page .first-run {
+  background: var(--panel);
+  border: 1px dashed var(--edge);
+  margin-top: 24px;
+  padding: clamp(24px, 4vw, 70px);
+}
+.shell .table tbody tr:hover {
+  background: var(--high);
+}
+.shell .table th {
+  font-weight: 600;
+  color: var(--sub);
+}
+.page .security-page article {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: clamp(18px, 3vw, 40px);
+}
+.security-off {
+  color: var(--accent);
+}
+.account-grid > .stack .box:last-child a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+}
+.account-grid > .stack .box:last-child a:after {
+  content: '↗';
+  color: var(--muted);
+}
+.page .server-detail .tabs button {
+  padding-inline: 15px;
+  min-height: 46px;
+}
+.page .server-detail .tabs button[aria-pressed='true'] {
+  background: var(--high);
+  color: var(--accent);
+  border-radius: 10px 10px 0 0;
+}
+.page .server-detail .tabs {
+  scrollbar-width: thin;
+}
+.page .server-detail .host-info {
+  font-size: 14px;
+}
+.page .server-form input:focus,
+.auth-page input:focus {
+  border-color: var(--accent);
+}
+.shell .payment-entry {
+  border-radius: 8px;
+  padding-inline: 10px;
+}
+.shell .payment-entry:hover {
+  background: var(--high);
+}
+@media (max-width: 1180px) {
+  .page .ops-totals > a > svg {
+    display: none;
+  }
+  .page .ops-totals span svg {
+    width: 15px;
+  }
+}
+@media (max-width: 999px) {
+  .page .ops-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .load-panel {
+    margin-top: 15px;
+  }
+}
+@media (max-width: 710px) {
+  .page .ops-totals {
+    grid-template-columns: 1fr 1fr;
+  }
+  .page .ops-totals > a {
+    gap: 12px;
+    padding: 14px;
+  }
+  .shell .top .quick {
+    padding-inline: 9px;
+  }
+  .page .ops-title h1 {
+    font-size: clamp(28px, 7vw, 38px);
+  }
+  .page .ops-title {
+    padding-bottom: 20px;
+  }
+  .page .ops-title .primary {
+    width: 100%;
+  }
+  .page .ops-totals a span {
+    font-size: 13px;
+  }
+  .page .ops-list .icon,
+  .drawer nav a,
+  .drawer .nav-finance {
+    min-height: 44px;
+  }
+  .page .ops-list .icon {
+    min-width: 44px;
+  }
+  .page .project-picks {
+    flex-wrap: nowrap;
+    overflow: auto;
+    scrollbar-width: thin;
+    max-width: 100%;
+  }
+  .page .project-picks button {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .page .dashboard-header .primary {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-refreshing {
+    animation: reload-spin 0.85s linear infinite;
+  }
+  .nav-ledger,
+  .ops-list article,
+  .page .load-panel,
+  .page .resources .server-card,
+  .page .ops-totals > a,
+  .page .security-page section,
+  .payment-entry {
+    animation: panel-in 0.32s ease-out backwards;
+  }
+  .page .ops-totals > a:nth-child(2) {
+    animation-delay: 0.045s;
+  }
+  .page .ops-totals > a:nth-child(3) {
+    animation-delay: 0.09s;
+  }
+  .page .ops-totals > a:nth-child(4) {
+    animation-delay: 0.135s;
+  }
+  .dial path + path {
+    animation: meter-in 0.64s ease-out both;
+  }
+  .nav-finance svg,
+  .ops-totals > a,
+  .ops-totals > a:after,
+  .ops-totals > a > svg,
+  .load-grid a,
+  .cloud-short svg,
+  .page .resource,
+  .page .server-detail .tabs button,
+  .account-grid a {
+    transition:
+      transform 0.23s ease,
+      color 0.2s,
+      background 0.2s,
+      border-color 0.2s;
+  }
+  .page .ops-totals > a:hover:after {
+    transform: rotate(-13deg) translateY(-8px);
+  }
+  .page .ops-totals > a:hover > svg {
+    transform: translate(2px, -2px);
+  }
+  .cloud-short:hover svg:last-child {
+    transform: translateX(3px);
+  }
+  .load-grid a:hover {
+    transform: translateY(-3px);
+  }
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes meter-in {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+@keyframes reload-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ssh-password {
+  position: relative;
+  display: block;
+}
+.ssh-password input {
+  padding-right: 44px;
+}
+.ssh-password .icon {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.page .tools button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.page .files .file-buttons {
+  gap: 7px;
+}
+.page .files .crumbs {
+  padding-block: 8px;
+}
+.page .files .crumbs button:hover {
+  text-decoration: underline;
+}
+.shell .ops-list article .row {
+  gap: 5px;
+}
+.page .ops-totals > a:first-child:before {
+  display: block;
+}
+@media (max-width: 370px) {
+  .page .ops-totals > a {
+    padding-inline: 10px;
+  }
+  .page .ops-totals span svg {
+    display: none;
+  }
+}

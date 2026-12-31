@@ -34,6 +34,7 @@ export default function Admin() {
           {tr('Изменения сохранены', 'Changes saved')}{' '}
         </span>
       )}
+      {!users.length && <p role="status">{tr('Пользователи не найдены', 'No matching users')}</p>}
       <div className="table scroll">
         <table>
           <thead>

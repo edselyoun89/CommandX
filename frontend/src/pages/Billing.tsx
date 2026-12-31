@@ -85,7 +85,7 @@ export default function Billing({ page = 'plans' }: { page?: keyof typeof titles
   const value = amount.trim().replace(',', '.')
   const valid = /^\d{1,8}(?:\.\d{1,2})?$/.test(value) && Number(value) >= 1
   const profile = useProfile().data
-  const [query] = useSearchParams()
+  const [query, setQuery] = useSearchParams()
   const cache = useQueryClient()
   const [selection, select] = useState<Purchase>()
   const [ssh, setSSH] = useState('')
@@ -114,7 +114,10 @@ export default function Billing({ page = 'plans' }: { page?: keyof typeof titles
       ).data,
     onSuccess: (result, input) => {
       select(undefined)
-      if (result.state === 'completed') showReceipt(result)
+      if (result.state === 'completed') {
+        showReceipt(result)
+        if (page === 'payments') setQuery({ order: result.id })
+      }
       if (result.plan === 'deposit') setAmount('')
       if (result.redirect?.startsWith('https://') && typeof input !== 'string')
         window.location.assign(result.redirect)
