@@ -13,6 +13,15 @@ export default function Login({ register = false }: { register?: boolean }) {
     [show, toggle] = useState(false),
     [otp, ask] = useState(false),
     [errors, set] = useState<Record<string, string>>({})
+  const next = new URLSearchParams(location.search).get('next') || ''
+  const target =
+    next === 'cloud'
+      ? '/cloud'
+      : /^\/(?:servers|spaces|billing|subscriptions|deposit|payments|transactions|balance|tariffs|overview|monitoring|profile|security|activity|cloud|admin)(?:\/[a-z0-9-]+)*(?:\?.*)?$/.test(
+            next,
+          )
+        ? next
+        : '/overview'
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const fields = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>
@@ -26,7 +35,7 @@ export default function Login({ register = false }: { register?: boolean }) {
         ? await authApi.register({ username, email, password, password_confirm })
         : await authApi.login({ username, password, otp: code })
       login(pair.access, pair.refresh, username)
-      window.location.replace(location.search === '?next=cloud' ? '/cloud/new' : '/overview')
+      window.location.replace(target)
     } catch (err) {
       const body = axios.isAxiosError(err) && err.response?.data
       if (body?.otp_required) ask(true)
@@ -55,10 +64,7 @@ export default function Login({ register = false }: { register?: boolean }) {
               : tr('Впервые здесь?', 'New here?')}{' '}
             <Link
               className="orange"
-              to={
-                (register ? '/login' : '/register') +
-                (location.search === '?next=cloud' ? location.search : '')
-              }
+              to={(register ? '/login' : '/register') + (next ? '?next=' + encodeURIComponent(target) : '')}
             >
               {register ? tr('Войти', 'Sign in') : tr('Зарегистрироваться', 'Sign up')}
             </Link>

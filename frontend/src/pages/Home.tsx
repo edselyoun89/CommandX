@@ -3,17 +3,9 @@ import api from '../api/client'
 import { tr } from '../locale'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  ArrowRight,
-  ArrowDown,
-  Terminal,
-  Activity,
-  Folder,
-  ShieldCheck,
-  LockKeyhole,
-  Fingerprint,
-} from 'lucide-react'
-import { Brand, Language, Theme } from '../ui'
+import { ArrowRight, ArrowDown, Menu, ShieldCheck, LockKeyhole, Fingerprint } from 'lucide-react'
+import { Workflow, PlanFinder, Questions } from './Discover'
+import { Brand, Language, Theme, Modal } from '../ui'
 import { Guide } from '../components/Guide'
 import Orbit from '../components/Orbit'
 import { useAuth } from '../hooks/useAuth'
@@ -35,19 +27,21 @@ export default function Home() {
   })
   const { token } = useAuth(),
     [guide, set] = useState(false)
+  const [menu, toggle] = useState(false)
+  const sections = (
+    <>
+      <a href="#workspace">{tr('Возможности', 'Features')}</a>
+      <a href="#protection">{tr('Безопасность', 'Security')}</a>
+      {plans && <a href="#plans">{tr('Тарифы', 'Plans')}</a>}
+      <a href="#faq">{tr('Вопросы', 'FAQ')}</a>
+    </>
+  )
   return (
     <div className="landing">
       <div className="frame">
         <header className="land-head row">
           <Brand />
-          <nav className="row">
-            <a href="#plans">{tr('Тарифы', 'Plans')}</a>
-            <a href="#workspace">{tr('Возможности', 'Features')}</a>
-            <a href="#protection">{tr('Безопасность', 'Security')}</a>
-            <button className="text" onClick={() => set(true)}>
-              {tr('Справка', 'Help')}{' '}
-            </button>
-          </nav>
+          <nav className="row">{sections}</nav>
           <div className="row switches">
             <Language />
             <Theme />
@@ -61,6 +55,24 @@ export default function Home() {
             {token ? tr('Панель', 'Dashboard') : tr('Регистрация', 'Sign up')}
             <ArrowRight />
           </Link>
+          <button
+            className="icon ghost land-menu"
+            aria-label={tr('Открыть меню', 'Open menu')}
+            onClick={() => toggle(true)}
+          >
+            <Menu />
+          </button>
+          {menu && (
+            <Modal title="CommandX" drawer close={() => toggle(false)}>
+              <div className="stack mobile-index" onClick={() => toggle(false)}>
+                {sections}
+                <button onClick={() => set(true)}>{tr('Справка', 'Help')}</button>
+                <Link className="btn primary" to={token ? '/overview' : '/register'}>
+                  {token ? tr('Панель', 'Dashboard') : tr('Регистрация', 'Sign up')}
+                </Link>
+              </div>
+            </Modal>
+          )}
         </header>
         <main>
           <section className="hero">
@@ -92,79 +104,7 @@ export default function Home() {
             </div>
             <Orbit />
           </section>
-          <section className="home-tools" id="workspace">
-            {(
-              [
-                [
-                  Terminal,
-                  tr('Терминал', 'Terminal'),
-                  tr(
-                    'Выполняйте команды по SSH. Проверяйте ключ хоста и разбирайте ошибки входа.',
-                    'Run commands over SSH, verify host keys and diagnose sign-in errors.',
-                  ),
-                ],
-                [
-                  Folder,
-                  tr('Файлы', 'Files'),
-                  tr(
-                    'Загружайте файлы и редактируйте конфигурацию проекта на сервере.',
-                    'Upload files and edit your project configuration on the server.',
-                  ),
-                ],
-                [
-                  Activity,
-                  tr('Мониторинг', 'Monitoring'),
-                  tr(
-                    'Следите за загрузкой процессора, памяти и диска по последним замерам.',
-                    'Track CPU, memory and disk usage from the latest measurements.',
-                  ),
-                ],
-              ] as const
-            ).map(([Icon, title, body]) => (
-              <article key={title}>
-                <Icon />
-                <h2>{title}</h2>
-                <p>{body}</p>
-              </article>
-            ))}
-          </section>
-          {plans ? (
-            <section id="plans" className="try-cloud">
-              <div className="stack">
-                <div className="eyebrow">
-                  <i />
-                  {tr('Тарифы CommandX', 'CommandX plans')}
-                </div>
-                <h2>
-                  {plans.local
-                    ? tr('Локально — без лимита серверов', 'Unlimited servers locally')
-                    : tr('Два своих сервера бесплатно', 'Connect two servers for free')}
-                </h2>
-                <p>
-                  {plans.local && tr('В облачной версии · ', 'Hosted plans · ')}
-                  {['pro', 'plus']
-                    .map(
-                      (k) =>
-                        k.toUpperCase() +
-                        ' · ' +
-                        plans.limits[k] +
-                        tr(' серверов за ', ' servers for ') +
-                        Number(plans.prices[k]) +
-                        ' ₽',
-                    )
-                    .join(' / ')}{' '}
-                  {tr(
-                    'за 30 дней. Аренда VPS оплачивается отдельно после проверки аккаунта.',
-                    'per 30 days. VPS rental is billed separately after account verification.',
-                  )}
-                </p>
-              </div>
-              <Link className="btn" to={token ? '/billing' : '/register'}>
-                {token ? tr('Все тарифы', 'View plans') : tr('Начать бесплатно', 'Start free')}
-                <ArrowRight />
-              </Link>
-            </section>
-          ) : null}
+          <Workflow signed={!!token} />
           <section id="protection" className="protection">
             <div>
               <div className="eyebrow">
@@ -212,6 +152,8 @@ export default function Home() {
               ))}
             </div>
           </section>
+          {plans && <PlanFinder plans={plans} signed={!!token} />}
+          <Questions signed={!!token} />
         </main>
         <footer className="row spread">
           <Brand />
