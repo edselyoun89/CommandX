@@ -19,6 +19,12 @@ def write_config(domain, destination):
         'SECRET_KEY': secrets.token_urlsafe(64),
         'SSH_ENCRYPTION_KEY': Fernet.generate_key().decode(),
         'POSTGRES_PASSWORD': secrets.token_hex(32),
+        'EMAIL_HOST': '',
+        'EMAIL_PORT': '587',
+        'EMAIL_SECURITY': 'starttls',
+        'EMAIL_HOST_USER': '',
+        'EMAIL_HOST_PASSWORD': '',
+        'DEFAULT_FROM_EMAIL': '',
         'YOOKASSA_MODE': 'off',
         'LIVE_CHECKOUT_CONFIRMED': 'false',
         'YOOKASSA_SHOP_ID': '',
@@ -45,4 +51,4 @@ if __name__ == '__main__':
         parser.error('Existing .env.hosted preserved')
     except ValueError as exc:
         parser.error(str(exc))
-    print('Created .env.hosted. Back up the file privately before starting the deployment.')
+    print('Created .env.hosted. Set SMTP credentials and sender, then back up the file privately.')

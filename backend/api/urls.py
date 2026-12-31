@@ -27,6 +27,7 @@ from .payment_views import (
     grant_subscription,
     toggle_allocated_server_status,
 )
+from .verification import ResendEmailView, VerifyEmailView
 from .views import (
     AdminBalanceView,
     AdminDeleteUserView,
@@ -114,6 +115,8 @@ urlpatterns = [
     path('', include(router.urls)),
     path('servers/<int:server_id>/toggle_status/', toggle_server_status, name='toggle-server-status'),
     path('auth/register/', RegisterView.as_view(), name='register'),
+    path('auth/email/verify/', VerifyEmailView.as_view(), name='email-verify'),
+    path('auth/email/resend/', ResendEmailView.as_view(), name='email-resend'),
     path('auth/profile/', UserProfileView.as_view(), name='profile'),
     path('admin/users/', AdminView.as_view(), name='admin-users'),
     path('admin/update-balance/', AdminBalanceView.as_view(), name='admin-update-balance'),

@@ -1,10 +1,16 @@
+html:has(.landing, .auth-page) {
+  scrollbar-gutter: stable;
+}
 .frame {
-  width: min(1200px, 88%);
+  width: min(1580px, 90%);
   margin: auto;
 }
-.land-head {
+.land-head,
+.auth-page header {
   height: 82px;
   border-bottom: 1px solid var(--line);
+}
+.land-head {
   gap: 24px;
 }
 .land-head nav {
@@ -22,11 +28,29 @@
 .land-head > .icon {
   margin-left: auto;
 }
-.hero {
+.public-hero {
+  --hero-height: min(960px, calc(100svh - 104px));
+  --orbit-height: clamp(430px, min(53vw, calc(100svh - 152px)), 850px);
   display: grid;
-  grid-template-columns: 48% 52%;
+  grid-template-columns: 44% 56%;
   align-items: center;
-  padding: clamp(35px, 4.7vw, 85px) 0;
+  padding: 18px 0 24px;
+  min-height: var(--hero-height);
+}
+.public-hero .orbit {
+  /* A tall form or validation message must not recenter the globe. */
+  align-self: start;
+  margin-top: max(0px, (var(--hero-height) - 42px - var(--orbit-height)) / 2);
+  margin-inline: -6% -8%;
+  height: var(--orbit-height);
+}
+.public-hero > div:first-child {
+  position: relative;
+  z-index: 1;
+}
+.auth-page .public-hero > div:first-child {
+  width: min(420px, 94%);
+  margin-inline: auto;
 }
 .hero h1 {
   font-size: clamp(56px, 6.1vw, 88px);
@@ -85,9 +109,6 @@
   border-top: 1px solid var(--line);
 }
 @media (max-width: 1000px) {
-  .frame {
-    width: 92%;
-  }
   .land-head {
     gap: 16px;
   }
@@ -107,11 +128,9 @@
   .land-head nav {
     display: none;
   }
-  .land-head {
+  .land-head,
+  .auth-page header {
     height: 68px;
-  }
-  .hero {
-    grid-template-columns: 52% 48%;
   }
   .hero .btn {
     padding: 0 8px;
@@ -124,9 +143,6 @@
   }
 }
 @media (max-width: 680px) {
-  .frame {
-    width: 90%;
-  }
   .hero,
   .protection {
     display: block;
@@ -165,14 +181,6 @@
   }
 }
 
-.landing .frame {
-  width: min(1580px, 90%);
-}
-.landing .hero {
-  grid-template-columns: 44% 56%;
-  padding: 18px 0 24px;
-  min-height: min(960px, calc(100svh - 104px));
-}
 .landing .hero h1 {
   font-size: min(6.56vw, 114px);
   font-weight: 620;
@@ -183,10 +191,6 @@
   line-height: 1.62;
   font-size: clamp(16px, 1.3vw, 22px);
   max-width: 25em;
-}
-.landing .hero .orbit {
-  margin-inline: -6% -8%;
-  height: clamp(430px, min(53vw, calc(100svh - 152px)), 850px);
 }
 .landing .hero .btn,
 .landing .land-head .btn {
@@ -209,10 +213,6 @@
   height: 2px;
   border-radius: 0;
 }
-.landing .hero > div:first-child {
-  position: relative;
-  z-index: 1;
-}
 .landing .land-head nav {
   gap: clamp(14px, 2vw, 34px);
   margin-left: 1.2vw;
@@ -225,10 +225,21 @@
     margin-left: auto;
   }
 }
-@media (max-width: 850px) {
+@media (max-width: 860px) {
+  .auth-page .public-hero {
+    display: block;
+    min-height: 0;
+    padding: 50px 0;
+  }
+  .auth-page .public-hero > div:first-child {
+    width: min(420px, 100%);
+  }
   .landing .hero {
     min-height: 0;
     padding: 40px 0;
+  }
+  .landing .hero .orbit {
+    margin-top: 0;
   }
   .landing .hero .btn.ghost {
     display: none;

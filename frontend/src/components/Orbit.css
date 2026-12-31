@@ -35,15 +35,12 @@
   border-radius: 40px;
   font-size: 13px;
 }
-.auth-page .orbit {
-  height: min(47vw, 650px);
-}
 @media (max-width: 940px) {
   .orbit-actions small {
     display: none;
   }
 }
-@media (max-width: 820px) {
+@media (max-width: 860px) {
   .auth-page .orbit {
     display: none;
   }
