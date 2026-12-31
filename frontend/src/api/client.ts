@@ -33,6 +33,8 @@ const labels: Record<string, string> = {
   'create-allocated': tr('Создание пространства', 'Create workspace'),
   servers: tr('Добавление сервера', 'Add server'),
   deposit: tr('Пополнение', 'Top up'),
+  local: tr('Локальный заказ', 'Local order'),
+  orders: tr('Оформление заказа', 'Checkout'),
   'buy-subscription': tr('Подписка', 'Subscription'),
   profile: tr('Изменение профиля', 'Update profile'),
   security: tr('Безопасность', 'Security'),

@@ -39,6 +39,14 @@ export default function Layout() {
     [panel, set] = useState(''),
     [q, search] = useState(''),
     [idx, focus] = useState(0)
+  const finance = [
+    { to: '/subscriptions', label: tr('Подписка', 'Subscription'), icon: Layers },
+    { to: '/billing', label: tr('Тарифы', 'Plans'), icon: Boxes },
+    { to: '/deposit', label: tr('Баланс', 'Balance'), icon: Wallet },
+    { to: '/payments', label: tr('Платежи', 'Payments'), icon: CreditCard },
+    { to: '/transactions', label: tr('История операций', 'Transactions'), icon: ReceiptText },
+  ]
+  const [expanded, expand] = useState(() => finance.some((item) => item.to === pathname))
   const nav = [
     { to: '/overview', label: tr('Обзор', 'Overview'), icon: LayoutDashboard },
     { to: '/servers', label: tr('Мои серверы', 'My servers'), icon: Server },
@@ -48,11 +56,7 @@ export default function Layout() {
     { to: '/activity', label: tr('Журнал действий', 'Activity log'), icon: History },
     { to: '/profile', label: tr('Профиль', 'Profile'), icon: UserRound },
     { to: '/security', label: tr('Безопасность', 'Security'), icon: ShieldCheck },
-    { to: '/subscriptions', label: tr('Подписка', 'Subscription'), icon: Layers },
-    { to: '/billing', label: tr('Тарифы', 'Plans'), icon: Boxes },
-    { to: '/deposit', label: tr('Баланс', 'Balance'), icon: Wallet },
-    { to: '/payments', label: tr('Платежи', 'Payments'), icon: CreditCard },
-    { to: '/transactions', label: tr('История операций', 'Transactions'), icon: ReceiptText },
+    ...finance,
     ...(profile?.is_staff
       ? [{ to: '/admin', label: tr('Администрирование', 'Administration'), icon: Users }]
       : []),
@@ -66,8 +70,15 @@ export default function Layout() {
         : (pathname.startsWith('/spaces') ? spaces : servers).find((x) => x.id === Number(sub))?.name
   useEffect(() => {
     set('')
+    if (/^\/(subscriptions|billing|deposit|payments|transactions)(\/|$)/.test(pathname)) expand(true)
     window.scrollTo(0, 0)
   }, [pathname])
+  useEffect(() => {
+    document.title = (current?.label || tr('Управление серверами', 'Server management')) + ' · CommandX'
+    return () => {
+      document.title = tr('CommandX · Управление серверами', 'CommandX · Server management')
+    }
+  }, [current?.label])
   function palette() {
     search('')
     focus(0)
@@ -98,18 +109,36 @@ export default function Layout() {
     { to: '/servers/create', label: tr('Создать подключение', 'New connection'), icon: Server },
     ...nav,
   ].filter((x) => x.label.toLowerCase().includes(q.toLowerCase().trim()))
+  function link({ to, label, icon: Icon }: (typeof nav)[number]) {
+    return (
+      <NavLink key={to} title={label} to={to} onClick={() => set('')}>
+        <Icon />
+        <span>{label}</span>
+        {to === '/servers' && <small>{servers.length}</small>}
+      </NavLink>
+    )
+  }
+  const mainLinks = nav.filter((n) => !finance.some((f) => f.to === n.to))
+  const accountStart = mainLinks.findIndex((n) => n.to === '/profile')
   const links = (
-    <nav>
-      {nav.map(({ to, label, icon: Icon }) => (
-        <div key={to}>
-          {(to === '/profile' || to === '/subscriptions') && <hr />}
-          <NavLink title={label} to={to} onClick={() => set('')}>
-            <Icon />
-            <span>{label}</span>
-            {to === '/servers' && <small>{servers.length}</small>}
-          </NavLink>
-        </div>
-      ))}
+    <nav aria-label={tr('Главное меню', 'Main menu')}>
+      <span className="nav-caption">{tr('Рабочая область', 'Workspace')}</span>
+      {mainLinks.slice(0, accountStart).map(link)}
+      <hr />
+      <button
+        className="nav-finance ghost"
+        title={tr('Финансы', 'Billing')}
+        aria-expanded={expanded}
+        onClick={() => expand(!expanded)}
+      >
+        <Wallet />
+        <span>{tr('Финансы', 'Billing')}</span>
+        <ChevronRight />
+      </button>
+      {expanded && <div className="nav-ledger">{finance.map(link)}</div>}
+      <hr />
+      <span className="nav-caption">{tr('Аккаунт', 'Account')}</span>
+      {mainLinks.slice(accountStart).map(link)}
     </nav>
   )
   const account = (

@@ -109,6 +109,11 @@ class BrowserSmoke(LiveServerTestCase):
             try:
                 inspect_layout('/')
                 self.assertNotIn('демо', page.locator('body').inner_text().lower())
+                page.locator('.journey-step button').last.click()
+                page.locator('.rent-check input').check()
+                self.assertEqual(page.locator('.pick-price .chosen b').inner_text(), 'PRO')
+                page.locator('.qty input').press('End')
+                self.assertEqual(page.locator('.pick-price .chosen b').inner_text(), 'PLUS')
                 inspect_layout('/login')
                 inspect_layout('/register')
                 for field, value in [
@@ -260,6 +265,7 @@ class BrowserSmoke(LiveServerTestCase):
                     inspect_layout(route)
                 page.set_viewport_size({'width': 390, 'height': 844})
                 page.get_by_role('button', name='Open menu').click()
+                page.locator('dialog .nav-finance[aria-expanded=false]').click()
                 self.assertEqual(page.locator('dialog').get_by_role('link', name='Plans').count(), 1)
                 page.locator('dialog').get_by_role('link', name='Monitoring', exact=True).click()
                 page.wait_for_url('**/monitoring')
@@ -338,13 +344,26 @@ class BrowserSmoke(LiveServerTestCase):
                 page.locator('.watch-stop').click()
                 page.locator('.watch-limits').wait_for(state='hidden')
                 page.set_viewport_size({'width': 1366, 'height': 768})
+                page.goto(self.live_server_url + '/overview')
+                page.locator('.load-grid').wait_for()
+                self.assertEqual(page.locator('.load-grid a').count(), 3)
+                if os.getenv('CAPTURE_UI') == '1':
+                    page.screenshot(
+                        animations='disabled',
+                        path=Path(__file__).resolve().parents[2] / 'logs/ui-load.png',
+                    )
+                page.locator('.ops-totals a[href*="favorite"]').click()
+                page.locator('.resource.server-card').wait_for()
+                self.assertEqual(page.locator('.tools select').input_value(), 'favorite')
                 page.locator('.profile-menu-toggle:visible').click()
                 page.locator('.menu-item-danger').click()
                 page.wait_for_url('**/login')
+                page.goto(self.live_server_url + '/deposit')
+                page.wait_for_url('**/login?next=**')
                 page.fill('#username', 'smoketest')
                 page.fill('#password', 'Px!7198Snow')
                 page.click('button[type=submit]')
-                page.wait_for_url('**/overview')
+                page.wait_for_url('**/deposit')
                 page.wait_for_load_state('networkidle')
                 self.assertEqual(errors, [])
             except Exception:

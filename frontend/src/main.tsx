@@ -7,6 +7,7 @@ import './index.css'
 import './work.css'
 import './motion.css'
 import './studio.css'
+import './panel.css'
 
 document.documentElement.dataset.theme = localStorage.getItem('cx-theme') || 'dark'
 const queryClient = new QueryClient({

@@ -2,7 +2,7 @@ import { tr } from '../locale'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Server, FolderOpen, ArrowRight } from 'lucide-react'
+import { Server, FolderOpen, ArrowRight, Cloud } from 'lucide-react'
 import { Title, Failure, Loading, useProfile, errorText } from '../ui'
 import { paymentApi } from '../api/payment'
 import ServerForm from '../components/ServerForm'
@@ -86,16 +86,18 @@ export default function CreateServer() {
             <h2>{tr('Подключение по SSH', 'Connect via SSH')}</h2>
             <p>
               {tr(
-                'Понадобятся адрес сервера, имя пользователя и пароль или приватный ключ. Для проверки хоста скопируйте его открытый ключ из доверенной консоли провайдера',
-                'You need a host address, username and password or private key. Copy the verified host public key from a trusted provider console',
+                'Понадобятся адрес сервера, имя пользователя и пароль или приватный ключ. Для проверки хоста скопируйте его открытый ключ из доверенной консоли провайдера.',
+                'You need a host address, username and password or private key. Copy the verified host public key from a trusted provider console.',
               )}
-              .
             </p>
 
             <button className="primary open-form-btn" onClick={() => set(true)}>
               {tr('Ввести данные подключения', 'Enter connection details')} <ArrowRight />
             </button>
-            <button onClick={() => go('/cloud')}>{tr('Арендовать VPS', 'Rent a VPS')}</button>
+            <button onClick={() => go('/cloud')}>
+              <Cloud />
+              {tr('Арендовать VPS', 'Rent a VPS')}
+            </button>
           </section>
         )}
       </div>

@@ -2,7 +2,7 @@ import { useWorkspace } from '../api/workspace'
 import { StarHost } from './Overview'
 import { tr, locale } from '../locale'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   FolderOpen,
@@ -48,7 +48,12 @@ type Log = { time: string; action: string; code: number; target: string }
 function Journal() {
   const [q, filter] = useState(''),
     [events, update] = useState<Log[]>(() => JSON.parse(sessionStorage.getItem('cx-log') || '[]'))
-  const rows = events.filter((x) => (x.action + x.target).toLowerCase().includes(q.toLowerCase()))
+  const [errorsOnly, showErrors] = useState(false)
+  const rows = events.filter(
+    (x) =>
+      (!errorsOnly || !x.code || x.code >= 400) &&
+      (x.action + ' ' + x.target + ' ' + x.code).toLowerCase().includes(q.trim().toLowerCase()),
+  )
   return (
     <div className="stack">
       <Title
@@ -68,7 +73,19 @@ function Journal() {
           {tr('Очистить', 'Clear')}{' '}
         </button>
       </Title>
-      <Filter label={tr('Поиск по действию', 'Search actions')} value={q} change={filter} />
+      <div className="row wrap tools">
+        <Filter
+          label={tr('Действие, объект или код', 'Action, resource or code')}
+          value={q}
+          change={filter}
+        />
+        <button aria-pressed={errorsOnly} onClick={() => showErrors(!errorsOnly)}>
+          {tr('Только ошибки', 'Errors only')}
+        </button>
+        <small>
+          {tr('Найдено', 'Matches')} · {rows.length}
+        </small>
+      </div>
       {rows.length ? (
         <div className="table scroll">
           <table>
@@ -95,21 +112,30 @@ function Journal() {
           </table>
         </div>
       ) : (
-        <Empty title={q ? tr('Совпадений нет', 'No matches') : tr('Пока нет событий', 'No events yet')} />
+        <Empty
+          title={
+            q || errorsOnly ? tr('Совпадений нет', 'No matches') : tr('Пока нет событий', 'No events yet')
+          }
+        />
       )}
     </div>
   )
 }
 export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
+  const initialFilter = new URLSearchParams(useLocation().search).get('filter')
   const profile = useProfile(),
     remote = useServers(),
     local = useSpaces(!!profile.data?.local_mode),
     cache = useQueryClient(),
     go = useNavigate()
   const [q, search] = useState(''),
-    [kind, filter] = useState('all'),
+    [kind, filter] = useState(
+      mode !== 'spaces' && ['failed', 'unchecked', 'favorite'].includes(initialFilter || '')
+        ? initialFilter!
+        : 'all',
+    ),
     [order, sort] = useState(1),
-    [cards, view] = useState(false),
+    [cards, view] = useState(() => localStorage.getItem('cx-view-' + mode) === 'cards'),
     [page, jump] = useState(0),
     [chosen, set] = useState<Resource>(),
     [edit, editing] = useState<SSH>(),
@@ -117,10 +143,32 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
   const spaces = mode === 'spaces',
     metrics = mode === 'metrics'
   const all: Resource[] = spaces ? local.data || [] : remote.data || []
+  function matchesStatus(host: Resource) {
+    switch (kind) {
+      case 'enabled':
+        return host.is_active
+      case 'disabled':
+        return !host.is_active
+      case 'favorite':
+        return (host as SSH).favorite
+      case 'failed':
+        return (
+          host.is_active &&
+          !!(host as SSH).check_code &&
+          (host as SSH).check_code !== 'ok' &&
+          !snapshot.data?.locked.includes(host.id)
+        )
+      case 'unchecked':
+        return host.is_active && !(host as SSH).check_code && !snapshot.data?.locked.includes(host.id)
+      default:
+        return true
+    }
+  }
+  const snapshot = useWorkspace()
   const found = all
     .filter(
       (s) =>
-        (kind === 'all' || s.is_active === (kind === 'enabled')) &&
+        matchesStatus(s) &&
         [s.name, s.host, s.username, (s as SSH).project]
           .join(' ')
           .toLowerCase()
@@ -134,7 +182,6 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
   const last = Math.max(0, Math.ceil(found.length / 12) - 1),
     num = Math.min(page, last),
     rows = found.slice(num * 12, num * 12 + 12)
-  const snapshot = useWorkspace()
   const op = useMutation({
     mutationFn: async ({ r, action }: { r: Resource; action: string }) => {
       if (action === 'test') {
@@ -192,7 +239,7 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
         {!metrics && (
           <button className="primary" onClick={create}>
             <Plus />
-            {spaces ? tr('Создать папку', 'Create folder') : tr('Создать сервер', 'Create server')}
+            {spaces ? tr('Создать папку', 'Create folder') : tr('Добавить сервер', 'Add server')}
           </button>
         )}
       </header>
@@ -219,13 +266,36 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
             }}
           >
             <option value="all">{tr('Все статусы', 'All statuses')}</option>
+            {!spaces && (
+              <>
+                <option value="failed">{tr('Ошибки SSH', 'SSH errors')}</option>
+                <option value="unchecked">{tr('Без проверки', 'Unchecked')}</option>
+                <option value="favorite">{tr('Избранное', 'Favorites')}</option>
+              </>
+            )}
             <option value="enabled">{tr('Доступ включён', 'Access enabled')}</option>
             <option value="disabled">{tr('Отключены', 'Disabled')}</option>
           </select>
-          <button className="icon" title={tr('По названию', 'Sort by name')} onClick={() => sort(-order)}>
+          <button
+            className="icon"
+            title={
+              order === 1
+                ? tr('Сортировать от Я до А', 'Sort Z to A')
+                : tr('Сортировать от А до Я', 'Sort A to Z')
+            }
+            onClick={() => sort(-order)}
+          >
             <ArrowUpDown />
           </button>
-          <button className="icon" title={tr('Изменить вид', 'Switch view')} onClick={() => view(!cards)}>
+          <button
+            className="icon"
+            title={tr('Изменить вид', 'Switch view')}
+            aria-pressed={cards}
+            onClick={() => {
+              localStorage.setItem('cx-view-' + mode, cards ? 'list' : 'cards')
+              view(!cards)
+            }}
+          >
             {cards ? <Rows3 /> : <LayoutGrid />}
           </button>
           <button
@@ -236,7 +306,7 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
               cache.invalidateQueries({ queryKey: ['workspace'] })
             }}
           >
-            <RefreshCw />
+            <RefreshCw className={remote.isFetching || snapshot.isFetching ? 'is-refreshing' : ''} />
           </button>
         </div>
       )}
@@ -359,6 +429,17 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
                   )
           }
         >
+          {!!all.length && (
+            <button
+              onClick={() => {
+                search('')
+                filter('all')
+                jump(0)
+              }}
+            >
+              {tr('Сбросить фильтры', 'Reset filters')}
+            </button>
+          )}
           {!all.length && (
             <button onClick={create}>
               {spaces ? tr('Создать папку', 'Create folder') : tr('Добавить подключение', 'Add connection')}

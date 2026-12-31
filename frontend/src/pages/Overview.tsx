@@ -6,7 +6,7 @@ import {
   Star,
   Cloud,
   ArrowUpRight,
-  Layers,
+  Activity,
   Terminal,
   Folder,
   ChartLine,
@@ -16,7 +16,7 @@ import {
   RotateCw,
   Server,
 } from 'lucide-react'
-import { useWorkspace } from '../api/workspace'
+import { useWorkspace, type Snapshot } from '../api/workspace'
 import { serversApi, type Server as Host } from '../api/servers'
 import { tr as t } from '../locale'
 import { useServers, useProfile, Loading, Failure, date, errorText } from '../ui'
@@ -47,6 +47,80 @@ export function StarHost({ host }: { host: Host }) {
       </button>
       {star.isError && <span role="alert">{errorText(star.error)}</span>}
     </>
+  )
+}
+
+function LoadSummary({ hosts, samples }: { hosts: Host[]; samples: Snapshot['samples'] }) {
+  const series = [
+    ['cpu_percent', 'CPU'],
+    ['memory_percent', 'RAM'],
+    ['disk_percent', t('Диск', 'Disk')],
+  ] as const
+  const measured = hosts.filter((h) => samples[h.id])
+  return (
+    <section className="load-panel">
+      <div className="row spread">
+        <h2>{t('Нагрузка', 'Load')}</h2>
+        <Link to="/monitoring" aria-label={t('Все замеры', 'All readings')}>
+          <ArrowUpRight />
+        </Link>
+      </div>
+      {measured.length ? (
+        <>
+          <p>{t('Максимум из последних замеров', 'Highest recent readings')}</p>
+          <div className="load-grid">
+            {series.map(([key, label]) => {
+              const highest = measured.reduce<{ host: Host; value: number } | undefined>((peak, host) => {
+                const value = samples[host.id]?.[key]
+                return value != null && (!peak || peak.value < value) ? { value, host } : peak
+              }, undefined)
+              return (
+                <Link
+                  key={key}
+                  to={highest ? '/servers/' + highest.host.id + '?tab=monitoring' : '/monitoring'}
+                  title={
+                    highest ? highest.host.name + ' · ' + date(samples[highest.host.id].timestamp) : label
+                  }
+                >
+                  <span>{label}</span>
+                  <div className="dial">
+                    <svg aria-hidden="true" viewBox="0 0 100 80">
+                      <path pathLength="100" d="M14 71a42 42 0 1 1 72 0" />
+                      <path
+                        pathLength="100"
+                        d="M14 71a42 42 0 1 1 72 0"
+                        strokeDasharray={highest ? highest.value + ' 100' : '0 100'}
+                      />
+                    </svg>
+                    <b>{highest ? Math.round(highest.value) + '%' : '—'}</b>
+                  </div>
+                  <small>{highest?.host.name || '—'}</small>
+                </Link>
+              )
+            })}
+          </div>
+        </>
+      ) : (
+        <>
+          <Activity className="load-empty" />
+          <p>
+            {t(
+              'Пока нет свежих замеров. Включите сбор данных в мониторинге сервера.',
+              'No recent readings. Enable data collection in server monitoring.',
+            )}
+          </p>
+          <Link
+            className="row"
+            to={hosts.length ? '/servers/' + hosts[0].id + '?tab=monitoring' : '/servers/create'}
+          >
+            {hosts.length
+              ? t('Настроить сбор', 'Configure monitoring')
+              : t('Подключить сервер', 'Connect a server')}{' '}
+            <ChevronRight />
+          </Link>
+        </>
+      )}
+    </section>
   )
 }
 
@@ -82,23 +156,28 @@ export default function Overview() {
         </Link>
       </div>
       <div className="ops-totals">
-        {[
-          [t('Подключения', 'Connections'), all.length, Server],
-          [t('Проекты', 'Projects'), projects.length, Layers],
-          [t('Без проверки', 'Unchecked'), unchecked.length, Cable],
-          [t('Ошибки SSH', 'SSH errors'), failed.length, ShieldCheck],
-        ].map(([label, n, Icon], i) => {
-          const Mark = Icon as typeof Server
-          return (
-            <div key={i} className={i === 3 && n ? 'attention' : ''}>
-              <span>
-                <Mark />
-                {String(label)}
-              </span>
-              <strong>{String(n).padStart(2, '0')}</strong>
-            </div>
-          )
-        })}
+        {(
+          [
+            [t('Подключения', 'Connections'), all.length, Server, '/servers'],
+            [
+              t('Избранное', 'Favorites'),
+              all.filter((h) => h.favorite).length,
+              Star,
+              '/servers?filter=favorite',
+            ],
+            [t('Без проверки', 'Unchecked'), unchecked.length, Cable, '/servers?filter=unchecked'],
+            [t('Ошибки SSH', 'SSH errors'), failed.length, ShieldCheck, '/servers?filter=failed'],
+          ] as const
+        ).map(([label, n, Icon, to], i) => (
+          <Link key={to} to={to} className={i === 3 && n ? 'attention' : ''}>
+            <span>
+              <Icon />
+              {label}
+            </span>
+            <strong>{String(n).padStart(2, '0')}</strong>
+            <ArrowUpRight />
+          </Link>
+        ))}
       </div>
       <div className="ops-columns">
         <section>
@@ -112,7 +191,7 @@ export default function Overview() {
               }}
               title={t('Обновить', 'Refresh')}
             >
-              <RotateCw />
+              <RotateCw className={hosts.isFetching || workspace.isFetching ? 'is-refreshing' : ''} />
             </button>
             <Link className="row" to="/servers">
               {t('Управление', 'Manage')}
@@ -175,7 +254,7 @@ export default function Overview() {
                   const checked = h.check_code
                   const bad = checked && checked !== 'ok'
                   return (
-                    <article key={h.id}>
+                    <article key={h.id} className={bad && h.is_active && !locked ? 'host-failed' : ''}>
                       <StarHost host={h} />
                       <Link className="ops-identity" to={path}>
                         <b>{h.name}</b>
@@ -237,6 +316,9 @@ export default function Overview() {
           )}
         </section>
         <aside className="ops-aside">
+          {workspace.data && all.length > 0 && (
+            <LoadSummary hosts={enabled} samples={workspace.data.samples} />
+          )}
           <div className="ops-sub row spread">
             <Notifications full />
           </div>
