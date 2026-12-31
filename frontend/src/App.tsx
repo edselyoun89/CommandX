@@ -3,7 +3,7 @@ import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './hooks/useAuth'
 import { Loading } from './ui'
 import Layout from './components/Layout'
-const Home = lazy(() => import('./pages/Home'))
+const PublicLayout = lazy(() => import('./pages/Home'))
 const Login = lazy(() => import('./pages/Login'))
 const Profile = lazy(() => import('./pages/Profile'))
 const Security = lazy(() => import('./pages/Security'))
@@ -21,9 +21,14 @@ export default function App() {
   return (
     <Suspense fallback={<Loading />}>
       <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/login" element={token ? <Navigate to="/profile" replace /> : <Login />} />
-        <Route path="/register" element={token ? <Navigate to="/profile" replace /> : <Login register />} />
+        <Route path="/" element={<PublicLayout />}>
+          <Route path="login" element={token ? <Navigate to="/profile" replace /> : <Login key="login" />} />
+          <Route
+            path="register"
+            element={token ? <Navigate to="/profile" replace /> : <Login key="register" register />}
+          />
+          <Route path="verify-email" element={<Login key="verify-email" />} />
+        </Route>
         <Route
           element={
             token ? (

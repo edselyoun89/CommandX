@@ -5,6 +5,7 @@ from datetime import timedelta
 
 import pyotp
 import segno
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
@@ -66,6 +67,8 @@ class LoginSerializer(TokenObtainSerializer):
             raise AuthenticationFailed(
                 {'detail': 'Введите новый шестизначный код из приложения.', 'otp_required': 'yes'}
             )
+        if not settings.LOCAL_MODE and not profile.email_verified:
+            return {'verification_required': True}
         refresh = RefreshToken.for_user(self.user)
         return {'access': str(refresh.access_token), 'refresh': str(refresh)}
 
@@ -73,7 +76,9 @@ class LoginSerializer(TokenObtainSerializer):
 class RefreshSerializer(TokenRefreshSerializer):
     def validate(self, attrs):
         # Also apply the password revocation rule to long-lived credentials.
-        JWTAuthentication().get_user(RefreshToken(attrs['refresh']))
+        user = JWTAuthentication().get_user(RefreshToken(attrs['refresh']))
+        if not settings.LOCAL_MODE and not user.profile.email_verified:
+            raise AuthenticationFailed('Подтвердите почту и войдите снова.')
         return super().validate(attrs)
 
 

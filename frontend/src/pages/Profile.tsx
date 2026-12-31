@@ -41,7 +41,11 @@ export default function Profile() {
           onSubmit={(e) => {
             e.preventDefault()
             const f = new FormData(e.currentTarget)
-            task.mutate({ username: String(f.get('username')), email: String(f.get('email')), avatar })
+            task.mutate({
+              username: String(f.get('username')),
+              email: p.local_mode ? String(f.get('email')) : undefined,
+              avatar,
+            })
           }}
         >
           <div className="row wrap">
@@ -105,10 +109,17 @@ export default function Profile() {
               type="email"
               name="email"
               required
-              readOnly={!edit}
+              readOnly={!edit || !p.local_mode}
               key={String(edit) + p.email}
               defaultValue={p.email}
             />
+            {!p.local_mode && (
+              <small>
+                {p.email_verified
+                  ? tr('Почта подтверждена', 'Email verified')
+                  : tr('Подтвердите почту при следующем входе', 'Verify your email at next sign-in')}
+              </small>
+            )}
           </label>
           <p>
             {tr('Дата регистрации ·', 'Joined ·')} {date(p.date_joined)}

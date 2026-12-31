@@ -12,7 +12,14 @@ export const apiClient = axios.create({
   timeout: 60000, // 60 секунд таймаут по умолчанию (увеличено для длительных команд)
 })
 
-const authPaths = ['/auth/register/', '/auth/token/', '/auth/token/refresh/', '/auth/logout/']
+const authPaths = [
+  '/auth/email/verify/',
+  '/auth/email/resend/',
+  '/auth/register/',
+  '/auth/token/',
+  '/auth/token/refresh/',
+  '/auth/logout/',
+]
 apiClient.interceptors.request.use((config) => {
   const token = sessionStorage.getItem('access_token')
   if (token && !authPaths.includes(config.url || '')) config.headers.Authorization = 'Bearer ' + token

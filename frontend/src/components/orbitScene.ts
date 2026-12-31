@@ -185,6 +185,7 @@ export function mountOrbit(
   let paused = initialPause,
     far = false,
     visible = false,
+    needsResize = true,
     frame = 0,
     last = 0,
     elapsed = 0,
@@ -196,9 +197,20 @@ export function mountOrbit(
   function draw(now: number) {
     frame = 0
     if (!visible || document.hidden) return
+    // Resizing clears the WebGL buffer. Do it only when the frame will be painted.
+    const resizing = needsResize
+    if (resizing) {
+      const w = host.clientWidth,
+        h = host.clientHeight
+      if (!w || !h) return
+      camera.aspect = w / h
+      camera.updateProjectionMatrix()
+      renderer.setDrawingBufferSize(w, h, Math.min(window.devicePixelRatio, 1.5, Math.sqrt(770000 / (w * h))))
+      needsResize = false
+    }
     const dt = Math.min(0.06, (now - last) / 1000)
     const interacting = drag !== undefined || Math.abs(velocity) > 0.02 || Math.abs(zoom - Number(far)) > 0.01
-    if (!paused && !interacting && dt < 1 / 35) {
+    if (!resizing && !paused && !interacting && dt < 1 / 35) {
       schedule()
       return
     }
@@ -225,12 +237,7 @@ export function mountOrbit(
     if (!frame && visible && !document.hidden) frame = requestAnimationFrame(draw)
   }
   const resize = new ResizeObserver(() => {
-    const w = host.clientWidth,
-      h = host.clientHeight
-    if (!w || !h) return
-    camera.aspect = w / h
-    camera.updateProjectionMatrix()
-    renderer.setDrawingBufferSize(w, h, Math.min(window.devicePixelRatio, 1.5, Math.sqrt(770000 / (w * h))))
+    needsResize = true
     schedule()
   })
   const watch = new IntersectionObserver(([entry]) => {

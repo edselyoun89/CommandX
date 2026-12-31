@@ -154,6 +154,8 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'login': '15/min',
         'register': '10/hour',
+        'email_verify': '30/hour',
+        'email_resend': '10/hour',
         'ai': '10/min',
         'checkout': '12/min',
         'notice': '180/min',
@@ -208,3 +210,15 @@ TIMEWEB_TOKEN = os.getenv('TIMEWEB_TOKEN', '')
 VPS_CATALOG = os.getenv('VPS_CATALOG', '[]')
 VPS_SALES = os.getenv('VPS_SALES') == 'true'
 VPS_APPROVED_USERS = os.getenv('VPS_APPROVED_USERS', '').split(',')
+
+# Only the hosted web service delivers verification mail.
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = os.getenv('EMAIL_HOST', '').strip()
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+EMAIL_SECURITY = os.getenv('EMAIL_SECURITY', 'starttls').strip().lower()
+EMAIL_USE_SSL = EMAIL_SECURITY == 'ssl'
+EMAIL_USE_TLS = not EMAIL_USE_SSL
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', '').strip()

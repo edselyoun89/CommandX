@@ -3,12 +3,14 @@ URL configuration for commandx project.
 """
 
 from api.security import LoginSerializer, RefreshSerializer, SecurityView
+from api.verification import begin_verification
 from django.conf import settings
 from django.db import DatabaseError, connection
 from django.http import JsonResponse
 from django.urls import include, path
 from django.views.decorators.http import require_GET
 from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView, TokenRefreshView
 
 
@@ -17,6 +19,13 @@ class PublicTokenObtainPairView(TokenObtainPairView):
     serializer_class = LoginSerializer
     throttle_scope = 'login'
     permission_classes = [AllowAny]
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if serializer.validated_data.get('verification_required'):
+            return begin_verification(request, user=serializer.user)
+        return Response(serializer.validated_data)
 
 
 class PublicTokenRefreshView(TokenRefreshView):

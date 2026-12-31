@@ -1,0 +1,23 @@
+.verify-email {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.verify-email > svg {
+  color: var(--accent);
+  margin-bottom: 16px;
+  width: 32px;
+  height: 32px;
+}
+.verify-email > button,
+.verify-email > a {
+  margin-top: 20px;
+}
+.verify-email #email-code {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  font: 24px var(--mono);
+  letter-spacing: 0.38em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
