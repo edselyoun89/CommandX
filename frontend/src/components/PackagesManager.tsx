@@ -162,7 +162,7 @@ export default function PackagesManager({ serverId }: PackagesManagerProps) {
                   aria-label={tr('Имена пакетов', 'Package names')}
                   className="custom-packages-input"
                   value={custom}
-                  placeholder="requests flask"
+                  placeholder={tr('Названия пакетов через пробел', 'Space-separated package names')}
                   onChange={(e) => setCustom(e.target.value)}
                 />
                 <button

@@ -1,16 +1,36 @@
 """Optional smoke test against an isolated database and an ephemeral browser profile."""
 
+import gc
 import os
 import tempfile
 import unittest
 from pathlib import Path
 
 import paramiko
+from django.core.servers.basehttp import ThreadedWSGIServer
 from django.test import LiveServerTestCase, override_settings
+from django.test.testcases import LiveServerThread
+
+
+class JoinedServer(ThreadedWSGIServer):
+    # Wait for the last request to release its DB handle, including cancelled fetches.
+    daemon_threads = False
+
+
+class JoinedLiveServerThread(LiveServerThread):
+    server_class = JoinedServer
 
 
 @unittest.skipUnless(os.getenv('BROWSER_TEST') == '1', 'Run with BROWSER_TEST=1 after npm run build')
 class BrowserSmoke(LiveServerTestCase):
+    server_thread_class = JoinedLiveServerThread
+
+    @classmethod
+    def setUpClass(cls):
+        # Release cyclic references to request cursors after the live threads have exited.
+        cls.addClassCleanup(gc.collect)
+        super().setUpClass()
+
     def test_workspace(self):
         from playwright.sync_api import sync_playwright
 
@@ -129,7 +149,22 @@ class BrowserSmoke(LiveServerTestCase):
                     page.locator('.server-form input').nth(i).fill(value)
                 public = paramiko.RSAKey.generate(2048)
                 key_input = page.locator('.server-form [name=host_key]')
-                key_input.fill(f'ssh-rsa {public.get_base64()} host')
+                imports = page.locator('.server-form input[type=file]')
+                imports.set_input_files(
+                    dict(
+                        name='known_hosts',
+                        mimeType='text/plain',
+                        buffer=f'other.example.org ssh-rsa {public.get_base64()}'.encode(),
+                    )
+                )
+                page.locator('.server-form [role=alert]').first.wait_for()
+                imports.set_input_files(
+                    dict(
+                        name='known_hosts',
+                        mimeType='text/plain',
+                        buffer=f'demo.example.org ssh-rsa {public.get_base64()} host'.encode(),
+                    )
+                )
                 page.get_by_text(public.fingerprint, exact=True).wait_for()
                 key_input.fill('')
                 page.click('.server-form button[type=submit]')
@@ -156,8 +191,8 @@ class BrowserSmoke(LiveServerTestCase):
                 page.locator('.billing-page').wait_for()
                 self.assertNotIn('демо', page.locator('body').inner_text().lower())
                 page.goto(self.live_server_url + '/subscriptions')
-                page.locator('.plan-list').wait_for()
-                self.assertFalse(page.locator('.plan-list button.primary').is_enabled())
+                page.locator('.billing-page').wait_for()
+                self.assertEqual(page.locator('.plan-list').count(), 0)
                 page.goto(self.live_server_url + '/security')
                 page.get_by_role('button', name='Настроить').first.click()
                 page.fill('input[type=password]', 'Px!7198Snow')
@@ -197,8 +232,9 @@ class BrowserSmoke(LiveServerTestCase):
                     inspect_layout(route)
                 page.set_viewport_size({'width': 390, 'height': 844})
                 page.get_by_role('button', name='Open menu').click()
-                page.locator('dialog').get_by_role('link', name='Plans').click()
-                page.locator('.plan-list').wait_for()
+                self.assertEqual(page.locator('dialog').get_by_role('link', name='Plans').count(), 0)
+                page.locator('dialog').get_by_role('link', name='Monitoring', exact=True).click()
+                page.wait_for_url('**/monitoring')
                 page.locator('.lang').click()
                 page.locator('html[lang=ru]').wait_for()
                 page.set_viewport_size({'width': 1366, 'height': 768})
@@ -230,6 +266,50 @@ class BrowserSmoke(LiveServerTestCase):
                 page.get_by_text('Последняя проверка SSH успешна', exact=True).wait_for()
                 page.get_by_role('button', name='Диагностика', exact=True).click()
                 page.get_by_text(public.fingerprint, exact=True).wait_for()
+                from concurrent.futures import ThreadPoolExecutor
+
+                from django.db import connections
+
+                from .models import Server, ServerMetric
+
+                def add_reading():
+                    try:
+                        ServerMetric.objects.create(
+                            server=Server.objects.get(name='SSH workspace'),
+                            cpu_percent=37.25,
+                            memory_percent=41,
+                            disk_percent=85,
+                        )
+                    finally:
+                        connections.close_all()
+
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    pool.submit(add_reading).result(timeout=6)
+                page.get_by_role('button', name='Мониторинг', exact=True).click()
+                with page.expect_download() as exported:
+                    page.get_by_role('button', name='CSV').click()
+                csv = exported.value.path().read_text()
+                self.assertIn('timestamp,cpu_percent,memory_percent,disk_percent', csv)
+                self.assertIn(',37.25,41,85,', csv)
+                page.set_viewport_size({'width': 390, 'height': 844})
+                page.locator('.watch-edit').click()
+                page.locator('.watch-form [name=disk]').fill('82')
+                self.assertTrue(
+                    page.locator('.watch-form').evaluate('el => el.scrollWidth <= el.clientWidth+1')
+                )
+                if os.getenv('CAPTURE_UI') == '1':
+                    page.screenshot(
+                        animations='disabled',
+                        path=Path(__file__).resolve().parents[2] / 'logs/ui-watch-390.png',
+                    )
+                page.locator('.watch-form button[type=submit]').click()
+                page.locator('.watch-limits').get_by_text('Диск ≥ 82%').wait_for()
+                page.reload()
+                page.locator('.watch-limits').get_by_text('Диск ≥ 82%').wait_for()
+                page.locator('.watch-edit').click()
+                page.locator('.watch-stop').click()
+                page.locator('.watch-limits').wait_for(state='hidden')
+                page.set_viewport_size({'width': 1366, 'height': 768})
                 page.locator('.profile-menu-toggle:visible').click()
                 page.locator('.menu-item-danger').click()
                 page.wait_for_url('**/login')
@@ -237,6 +317,7 @@ class BrowserSmoke(LiveServerTestCase):
                 page.fill('#password', 'Px!7198Snow')
                 page.click('button[type=submit]')
                 page.wait_for_url('**/overview')
+                page.wait_for_load_state('networkidle')
                 self.assertEqual(errors, [])
             except Exception:
                 print(page.url, page.locator('body').inner_text()[:420], errors)
@@ -305,5 +386,6 @@ class BrowserSmoke(LiveServerTestCase):
 
             page.goto(self.live_server_url + '/cloud')
             page.locator('.billing-page').wait_for()
+            page.wait_for_load_state('networkidle')
             browser.close()
         self.assertEqual(CheckoutOrder.objects.get().state, 'paid')

@@ -11,6 +11,14 @@ const advice: Record<string, string> = {
     'Остановитесь. Полученный ключ отличается от сохранённого. Сверьте его с провайдером до следующего подключения.',
     'Stop. The key differs from the trusted key. Verify it independently with your provider before reconnecting.',
   ),
+  banner: t(
+    'Служба не ответила на запрос SSH. Проверьте порт, работу sshd и сетевые ограничения в консоли провайдера. До проверки пароля соединение не дошло.',
+    'No SSH greeting. Check the port, sshd and firewall in the provider console. The connection did not reach login.',
+  ),
+  metrics: t(
+    'Вход работает, но Linux не отдал показатели. Проверьте /proc, awk и df.',
+    'Login worked, but no Linux readings were available. Check /proc, awk and df.',
+  ),
   dns: t('Проверьте доменное имя и DNS-записи сервера.', 'Check the host name and DNS records.'),
   restricted: t(
     'Для размещённой панели укажите публичный адрес сервера.',

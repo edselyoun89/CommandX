@@ -189,6 +189,8 @@ class SSHClientFactory:
                 raise SSHConnectionError('Ключ хоста изменился', 'mismatch') from e
             if isinstance(e, paramiko.AuthenticationException):
                 raise SSHConnectionError('Сервер отклонил данные входа', 'auth') from e
+            if isinstance(e, paramiko.SSHException) and 'protocol banner' in str(e):
+                raise SSHConnectionError('Не получен ответ службы SSH', 'banner') from e
             if isinstance(e, socket.gaierror):
                 raise SSHConnectionError('Не удалось определить адрес сервера', 'dns') from e
             if isinstance(e, TimeoutError):
@@ -513,110 +515,74 @@ def get_system_stats(server: Server | AllocatedServer) -> dict[str, Any]:
     return {"code": code, "stdout": out, "stderr": err}
 
 
-def get_detailed_stats(server: Server | AllocatedServer) -> dict[str, Any]:
-    """
-    Получает детальную статистику системы с процентами использования
+METRICS_COMMAND = r"""
+export LC_ALL=C
+awk '/^cpu /{printf "TICKS %.0f %.0f\n",$2+$3+$4+$5+$6+$7+$8+$9,$5+$6;exit}' /proc/stat
+awk '/^MemTotal:/ {total=$2} /^MemAvailable:/ {available=$2; found=1}
+     /^MemFree:/ {free=$2} /^Buffers:/ {buffers=$2} /^Cached:/ {cache=$2}
+     END {if(total>0 && (found || free>0)) print "MEM",total,(found?available:free+buffers+cache)}' /proc/meminfo
+df -Pk / | awk 'END {if(NF>=6) print "DISK",$(NF-4),$(NF-3),$(NF-1)}'
+sleep 1
+awk '/^cpu /{printf "TICKS %.0f %.0f\n",$2+$3+$4+$5+$6+$7+$8+$9,$5+$6;exit}' /proc/stat
+""".strip()
 
-    Args:
-        server: Объект сервера
 
-    Returns:
-        Dict с метриками: {cpu_percent, memory_percent, memory_used_mb, memory_total_mb,
-                          disk_percent, disk_used_gb, disk_total_gb, ...}
-    """
-    stats = {
-        'cpu_percent': None,
-        'memory_percent': None,
-        'memory_used_mb': None,
-        'memory_total_mb': None,
-        'disk_percent': None,
-        'disk_used_gb': None,
-        'disk_total_gb': None,
-    }
-
-    # Проверяем, что это не AllocatedServer (для них используется другая функция)
-    from .models import AllocatedServer as AllocatedServerModel
-
-    if isinstance(server, AllocatedServerModel):
-        # Для allocated серверов не используем SSH
-        return stats
-
-    # Оптимизированная команда - получаем все метрики за один запрос
-    # Используем более быстрые команды и объединяем их
-    combined_command = r"""
-    (
-        export LC_ALL=C
-        # CPU - используем более быструю команду
-        cpu=$(top -bn1 2>/dev/null | grep 'Cpu(s)' | sed 's/.*, *\\([0-9.]*\\)%* id.*/\\1/' | awk '{print 100 - $1}' 2>/dev/null || echo '')
-        echo "CPU:$cpu"
-        
-        # Memory - используем free
-        mem=$(free -m 2>/dev/null | grep Mem | awk '{print $3, $2}' || echo '')
-        echo "MEM:$mem"
-        
-        # Disk - используем df
-        disk=$(df -BG / 2>/dev/null | tail -1 | awk '{print $3, $2, $5}' | sed 's/G//g' | sed 's/%//' || echo '')
-        echo "DISK:$disk"
-    ) 2>/dev/null
-    """
-
-    try:
-        code, out, err = exec_command(server, combined_command, timeout=8)
-
-        if code == 0 and out:
-            lines = out.strip().split('\n')
-            for line in lines:
-                if line.startswith('CPU:'):
-                    cpu_str = line.replace('CPU:', '').strip()
-                    if cpu_str:
-                        try:
-                            cpu_val = float(cpu_str)
-                            if 0 <= cpu_val <= 100:
-                                stats['cpu_percent'] = round(cpu_val, 2)
-                        except (ValueError, TypeError):
-                            pass
-
-                elif line.startswith('MEM:'):
-                    mem_str = line.replace('MEM:', '').strip()
-                    if mem_str:
-                        parts = mem_str.split()
-                        if len(parts) >= 2:
-                            try:
-                                memory_used = float(parts[0])
-                                memory_total = float(parts[1])
-                                if memory_total > 0:
-                                    stats['memory_used_mb'] = round(memory_used, 2)
-                                    stats['memory_total_mb'] = round(memory_total, 2)
-                                    stats['memory_percent'] = round(
-                                        (memory_used / memory_total) * 100, 2
-                                    )
-                            except (ValueError, TypeError, ZeroDivisionError):
-                                pass
-
-                elif line.startswith('DISK:'):
-                    disk_str = line.replace('DISK:', '').strip()
-                    if disk_str:
-                        parts = disk_str.split()
-                        if len(parts) >= 3:
-                            try:
-                                disk_used = float(parts[0])
-                                disk_total = float(parts[1])
-                                disk_percent = float(parts[2])
-                                if disk_total > 0 and 0 <= disk_percent <= 100:
-                                    stats['disk_used_gb'] = round(disk_used, 2)
-                                    stats['disk_total_gb'] = round(disk_total, 2)
-                                    stats['disk_percent'] = round(disk_percent, 2)
-                            except (ValueError, TypeError):
-                                pass
-
-    except Exception as e:
-        # В случае критической ошибки логируем, но возвращаем пустые значения
-        import logging
-
-        logger = logging.getLogger(__name__)
-        logger.warning(f"Ошибка получения метрик для сервера {server.id}: {str(e)}")
-
+def parse_metrics(output):
+    stats = dict.fromkeys(
+        (
+            'cpu_percent',
+            'memory_percent',
+            'memory_used_mb',
+            'memory_total_mb',
+            'disk_percent',
+            'disk_used_gb',
+            'disk_total_gb',
+        )
+    )
+    ticks = []
+    for line in output.splitlines():
+        parts = line.split()
+        if not parts or parts[0] not in ('TICKS', 'DISK', 'MEM'):
+            continue
+        try:
+            values = [int(x.rstrip('%')) for x in parts[1:]]
+            if not all(0 <= x < 2**63 for x in values):
+                continue
+            if parts[0] == 'DISK':
+                total, used, percent = values
+                if total and used <= total and percent <= 100:
+                    stats.update(
+                        disk_total_gb=round(total / 1048576, 2),
+                        disk_used_gb=round(used / 1048576, 2),
+                        disk_percent=percent,
+                    )
+            else:
+                total, spare = values
+                if not total or spare > total:
+                    continue
+                if parts[0] == 'TICKS':
+                    ticks.append((total, spare))
+                else:
+                    stats.update(
+                        memory_total_mb=round(total / 1024, 2),
+                        memory_used_mb=round((total - spare) / 1024, 2),
+                        memory_percent=round(100 * (total - spare) / total, 2),
+                    )
+        except ValueError:
+            continue
+    if len(ticks) == 2:
+        elapsed = ticks[1][0] - ticks[0][0]
+        idle = ticks[1][1] - ticks[0][1]
+        if elapsed > 0 and 0 <= idle <= elapsed:
+            stats['cpu_percent'] = round(100 * (elapsed - idle) / elapsed, 2)
+    if not any(v is not None for v in stats.values()):
+        raise SSHConnectionError('Нет данных мониторинга. Проверьте /proc, awk и df.', 'metrics')
     return stats
+
+
+def get_detailed_stats(server: Server) -> dict[str, Any]:
+    _, out, _ = exec_command(server, METRICS_COMMAND, timeout=8)
+    return parse_metrics(out)
 
 
 def test_connection(server: Server) -> tuple[str, str]:

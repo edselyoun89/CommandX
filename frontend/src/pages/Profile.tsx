@@ -162,15 +162,19 @@ export default function Profile() {
               <ShieldCheck />
               {tr('Безопасность и вход', 'Sign-in & security')} <ArrowUpRight />
             </Link>
-            <Link to="/transactions" className="list-link">
-              <Wallet />
-              {tr('История транзакций', 'Transaction history')} <ArrowUpRight />
-            </Link>
+            {!p.local_mode && (
+              <Link to="/transactions" className="list-link">
+                <Wallet />
+                {tr('История транзакций', 'Transaction history')} <ArrowUpRight />
+              </Link>
+            )}
           </div>
-          <div className="box stack">
-            <Link to="/cloud">{tr('Аренда VPS', 'VPS rentals')}</Link>
-            <Link to="/subscriptions">{tr('Тарифы', 'Plans')}</Link>
-          </div>
+          {!p.local_mode && (
+            <div className="box stack">
+              <Link to="/cloud">{tr('Аренда VPS', 'VPS rentals')}</Link>
+              <Link to="/subscriptions">{tr('Тарифы', 'Plans')}</Link>
+            </div>
+          )}
         </div>
       </div>
       {crop && (

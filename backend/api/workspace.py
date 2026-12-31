@@ -1,5 +1,6 @@
 """One private snapshot for the overview, latest samples and in-app notices. No outbound calls."""
 
+import os
 from datetime import timedelta
 
 from django.conf import settings
@@ -9,7 +10,7 @@ from django.utils import timezone
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from .models import CheckoutOrder, Server, ServerMetric, UserProfile
+from .models import CheckoutOrder, Server, ServerMetric, UserProfile, WatchEvent
 from .plans import HOST_LIMITS, active_plan
 
 
@@ -61,6 +62,21 @@ def snapshot(profile):
                 'warn',
             )
 
+    names = {s['pk']: s['name'] for s in rows}
+    for item in WatchEvent.objects.filter(
+        server_id__in=allowed, created_at__gte=now - timedelta(days=7)
+    )[:48]:
+        title = names[item.server_id]
+        if item.value is not None:
+            title += f' · {item.value:g}%'
+        event(
+            f'watch-{item.pk}',
+            'watch_' + item.kind,
+            title,
+            item.created_at,
+            f'/servers/{item.server_id}?tab=monitoring',
+            'info' if item.kind.endswith('_normal') or item.kind == 'restored' else 'warn',
+        )
     latest = (
         ServerMetric.objects.filter(server_id__in=allowed, created_at__gte=now - timedelta(minutes=30))
         .order_by()
@@ -101,7 +117,12 @@ def snapshot(profile):
     events.sort(
         key=lambda e: (e['seen'], e['severity'] != 'warn', abs((now - e['when']).total_seconds()))
     )
-    return {'events': events, 'samples': samples, 'locked': [s['pk'] for s in rows[limit:]]}
+    return {
+        'assistant': bool(os.getenv('OPENAI_API_KEY') and os.getenv('OPENAI_MODEL')),
+        'events': events,
+        'samples': samples,
+        'locked': [s['pk'] for s in rows[limit:]],
+    }
 
 
 @api_view(['GET', 'POST'])

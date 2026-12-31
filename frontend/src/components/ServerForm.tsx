@@ -1,3 +1,4 @@
+import { ImportHostKey } from './ImportHostKey'
 import HostFingerprint from './HostFingerprint'
 import apiClient from '../api/client'
 import { CopyText } from '../ui'
@@ -37,6 +38,8 @@ export default function ServerForm({
       cache.setQueryData(['server', String(data.id)], data)
       cache.invalidateQueries({ queryKey: ['servers'] })
       cache.invalidateQueries({ queryKey: ['workspace'] })
+      for (const type of ['watch', 'history', 'stats'])
+        cache.removeQueries({ queryKey: [type, data.id], type: 'inactive' })
       onSuccess()
     },
   })
@@ -133,8 +136,8 @@ export default function ServerForm({
         {s && (
           <small>
             {tr(
-              'При смене адреса, ключа хоста, порта или пользователя введите данные входа заново.',
-              'Re-enter credentials after changing the host, host key, port or user.',
+              'При смене адреса, порта, пользователя или ключа хоста введите данные входа заново. Изменение данных входа остановит фоновый сбор. Смена адреса или порта очистит историю замеров.',
+              'Re-enter credentials after changing the host, host key, port or user. Credential changes stop background monitoring. Changing host or port clears the metric history.',
             )}
           </small>
         )}
@@ -150,6 +153,7 @@ export default function ServerForm({
             autoComplete="off"
           />
         </label>
+        <ImportHostKey onKey={setKey} />
         <HostFingerprint value={key} />
         <small>
           {tr(

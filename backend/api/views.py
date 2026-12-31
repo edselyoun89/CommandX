@@ -15,8 +15,9 @@ from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import monitoring
 from .avatars import avatar
-from .models import Server, ServerMetric, Transaction, UserProfile
+from .models import Server, ServerMetric, ServerWatch, Transaction, UserProfile
 from .plans import HOST_LIMITS, active_plan
 from .serializers import CommandSerializer, ServerListSerializer, ServerSerializer
 from .ssh_utils import (
@@ -151,71 +152,58 @@ class ServerViewSet(viewsets.ModelViewSet):
                 {'error': 'Не удалось выполнить операцию'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
+    @action(detail=True, methods=['get', 'post', 'delete'])
+    @transaction.atomic
+    def watch(self, request, pk=None):
+        server = self.get_object()
+        if request.method != 'GET':
+            server = Server.objects.select_for_update().get(pk=server.pk, created_by=request.user)
+            if request.method == 'DELETE':
+                ServerWatch.objects.filter(server=server).delete()
+            else:
+                options = monitoring.WatchOptions(data=request.data)
+                options.is_valid(raise_exception=True)
+                previous = ServerWatch.objects.filter(server=server).first()
+                if (
+                    not server.is_active
+                    or server.check_code != 'ok'
+                    or not server.checked_at
+                    or (
+                        previous
+                        and previous.next_run is None
+                        and previous.sampled_at
+                        and previous.sampled_at >= server.checked_at
+                    )
+                ):
+                    return Response({'error': 'Сначала выполните успешную проверку SSH'}, status=409)
+                ServerWatch.objects.update_or_create(
+                    server=server,
+                    defaults={
+                        **options.validated_data,
+                        'next_run': timezone.now(),
+                        'status': '',
+                        'sampled_at': None,
+                        'alerts': [],
+                    },
+                )
+        return Response(monitoring.describe(server))
+
     @action(detail=True, methods=['get'])
     def detailed_stats(self, request, pk=None):
-        """
-        Получает детальную статистику с процентами
-        GET /api/servers/{id}/detailed_stats/
-        """
         server = self.get_object()
-
         try:
             stats = get_detailed_stats(server)
-
-            # Если все метрики None, возвращаем пустой ответ, но не ошибку
-            if not any(v is not None for v in stats.values()):
-                return Response(
-                    {
-                        'cpu_percent': None,
-                        'memory_percent': None,
-                        'memory_used_mb': None,
-                        'memory_total_mb': None,
-                        'disk_percent': None,
-                        'disk_used_gb': None,
-                        'disk_total_gb': None,
-                        'message': 'Метрики не удалось получить. Возможно, команды мониторинга недоступны на сервере.',
-                    }
-                )
-
-            # Сохраняем метрику в БД только если есть хотя бы одна валидная метрика
-            if any(v is not None for v in stats.values()):
-                try:
-                    if not ServerMetric.objects.filter(
-                        server=server, created_at__gte=timezone.now() - timedelta(seconds=30)
-                    ).exists():
-                        ServerMetric.objects.create(server=server, **stats)
-                        ServerMetric.objects.filter(
-                            server=server, created_at__lt=timezone.now() - timedelta(days=7)
-                        ).delete()
-                except Exception as db_error:
-                    # Логируем ошибку, но не прерываем выполнение
-                    import logging
-
-                    logger = logging.getLogger(__name__)
-                    logger.warning(f"Ошибка сохранения метрики: {db_error}")
-
-            return Response(stats)
-        except Exception as e:
-            import logging
-            import traceback
-
-            logger = logging.getLogger(__name__)
-            logger.error(
-                f"Ошибка получения метрик для сервера {server.id}: {str(e)}\n{traceback.format_exc()}"
-            )
-            return Response(
-                {
-                    'error': 'Не удалось выполнить операцию',
-                    'cpu_percent': None,
-                    'memory_percent': None,
-                    'memory_used_mb': None,
-                    'memory_total_mb': None,
-                    'disk_percent': None,
-                    'disk_used_gb': None,
-                    'disk_total_gb': None,
-                },
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+        except SSHConnectionError as exc:
+            return Response({'error': str(exc), 'code': exc.code}, status=424)
+        with transaction.atomic():
+            if (
+                not Server.objects.select_for_update()
+                .filter(pk=server.pk, updated_at=server.updated_at, is_active=True)
+                .exists()
+            ):
+                return Response({'error': 'Подключение изменилось. Повторите проверку.'}, status=409)
+            monitoring.save_sample(server, stats)
+        return Response(stats)
 
     @action(detail=True, methods=['get'])
     def metrics_history(self, request, pk=None):
@@ -269,10 +257,15 @@ class ServerViewSet(viewsets.ModelViewSet):
         code, message = test_connection(server)
         elapsed = round((monotonic() - started) * 1000)
         checked = timezone.now()
-        if not Server.objects.filter(
-            pk=server.pk, created_by=request.user, updated_at=server.updated_at
-        ).update(checked_at=checked, check_ms=elapsed, check_code=code):
-            return Response({'error': 'Подключение изменилось. Повторите проверку.'}, status=409)
+        with transaction.atomic():
+            if not Server.objects.filter(
+                pk=server.pk, created_by=request.user, updated_at=server.updated_at
+            ).update(checked_at=checked, check_ms=elapsed, check_code=code):
+                return Response({'error': 'Подключение изменилось. Повторите проверку.'}, status=409)
+            if code in monitoring.STOP:
+                ServerWatch.objects.filter(server=server).update(
+                    status=code, sampled_at=checked, next_run=None
+                )
         return Response(
             {
                 'success': code == 'ok',
@@ -515,16 +508,18 @@ class ServerViewSet(viewsets.ModelViewSet):
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
+@transaction.atomic
 def toggle_server_status(request, server_id):
     """
     POST /api/servers/{id}/toggle_status/
     Переключает статус сервера (включен/выключен)
     """
     try:
-        server = Server.objects.get(id=server_id, created_by=request.user)
+        server = Server.objects.select_for_update().get(id=server_id, created_by=request.user)
     except Server.DoesNotExist:
         return Response({'error': 'Сервер не найден'}, status=status.HTTP_404_NOT_FOUND)
 
+    ServerWatch.objects.filter(server=server).delete()
     server.is_active = not server.is_active
     server.save(update_fields=["is_active", "updated_at"])
 

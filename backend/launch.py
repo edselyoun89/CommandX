@@ -46,4 +46,15 @@ if __name__ == "__main__":
         raise SystemExit(0)
     if os.getenv("COMMANDX_NO_BROWSER") != "1":
         webbrowser.open(url)
-    server.run()
+    from threading import Event, Thread
+
+    from api.monitoring import run
+
+    stop = Event()
+    worker = Thread(target=run, args=(stop,), name='commandx-watch', daemon=True)
+    worker.start()
+    try:
+        server.run()
+    finally:
+        stop.set()
+        worker.join(timeout=3)

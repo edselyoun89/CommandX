@@ -11,7 +11,12 @@ export type Notice = {
   severity: 'warn' | 'info'
   seen: boolean
 }
-export type Snapshot = { events: Notice[]; samples: Record<number, MetricData>; locked: number[] }
+export type Snapshot = {
+  assistant: boolean
+  events: Notice[]
+  samples: Record<number, MetricData>
+  locked: number[]
+}
 export const useWorkspace = () =>
   useQuery({
     queryKey: ['workspace'],

@@ -36,6 +36,7 @@ export default function Detail({ serverType = 'ssh' }: { serverType?: 'allocated
     [result, save] = useState<{ success: boolean; message: string }>()
   const ssh = useQuery({
     queryKey: ['server', String(id)],
+    refetchInterval: tab === 'monitoring' ? 30000 : false,
     queryFn: () => serversApi.get(id),
     enabled: !local,
   })
@@ -49,6 +50,8 @@ export default function Detail({ serverType = 'ssh' }: { serverType?: 'allocated
       const result = await serversApi.testConnection(id)
       await Promise.all([
         ssh.refetch(),
+        cache.invalidateQueries({ queryKey: ['watch', id] }),
+        cache.invalidateQueries({ queryKey: ['stats', id] }),
         cache.invalidateQueries({ queryKey: ['servers'] }),
         cache.invalidateQueries({ queryKey: ['workspace'] }),
       ])
@@ -79,10 +82,12 @@ export default function Detail({ serverType = 'ssh' }: { serverType?: 'allocated
                   {testing ? tr('Проверяем…', 'Checking…') : tr('Проверить SSH', 'Test SSH')}
                 </button>
               )}
-              <button onClick={() => show(true)}>
-                <MessageSquare />
-                {tr('Помощник', 'Assistant')}{' '}
-              </button>
+              {workspace.data?.assistant && (
+                <button onClick={() => show(true)}>
+                  <MessageSquare />
+                  {tr('Помощник', 'Assistant')}{' '}
+                </button>
+              )}
             </div>
           </Title>
           <div className="row wrap host-info">
@@ -175,7 +180,7 @@ export default function Detail({ serverType = 'ssh' }: { serverType?: 'allocated
             ) : tab === 'files' ? (
               <Files serverId={id} serverType={serverType} />
             ) : tab === 'monitoring' ? (
-              <Monitoring serverId={id} />
+              <Monitoring key={id} serverId={id} verified={ssh.data?.check_code === 'ok'} />
             ) : (
               <Packages serverId={id} />
             )}

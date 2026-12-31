@@ -193,6 +193,10 @@ LOGGING = {
 
 if os.environ.get('BROWSER_TEST') == '1' and DATABASES['default']['ENGINE'].endswith('sqlite3'):
     # LiveServerTestCase uses parallel HTTP connections. Do not share a single in-memory SQLite connection.
+    DATABASES['default']['CONN_MAX_AGE'] = (
+        0  # release transient HTTP connections before Windows teardown
+    )
+    DATABASES['default'].setdefault('OPTIONS', {})['cached_statements'] = 0
     DATABASES['default']['TEST'] = {'NAME': str(BASE_DIR / f'test-{os.getpid()}.sqlite3')}
 
 YOOKASSA_MODE = os.getenv('YOOKASSA_MODE', 'off')

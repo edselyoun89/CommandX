@@ -38,6 +38,22 @@ services:
       interval: 20s
       timeout: 6s
       retries: 5
+  monitor:
+    build: .
+    env_file: .env
+    restart: unless-stopped
+    command: ["python", "manage.py", "watch_servers"]
+    environment:
+      LOCAL_MODE: "true"
+      DEBUG: "false"
+      DATABASE_URL: postgresql://commandx:${POSTGRES_PASSWORD}@database:5432/commandx
+    depends_on:
+      app:
+        condition: service_healthy
+    volumes:
+      - ./known_hosts:/app/known_hosts:ro
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
 volumes:
   database:
   files:

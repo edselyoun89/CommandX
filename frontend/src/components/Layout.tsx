@@ -40,13 +40,19 @@ export default function Layout() {
     { to: '/overview', label: tr('Обзор', 'Overview'), icon: LayoutDashboard },
     { to: '/servers', label: tr('Мои серверы', 'My servers'), icon: Server },
     ...(profile?.local_mode ? [{ to: '/spaces', label: tr('Файлы', 'Files'), icon: FolderOpen }] : []),
-    { to: '/cloud', label: tr('Аренда VPS', 'VPS rentals'), icon: Cloud },
+    ...(profile?.local_mode === false
+      ? [{ to: '/cloud', label: tr('Аренда VPS', 'VPS rentals'), icon: Cloud }]
+      : []),
     { to: '/monitoring', label: tr('Мониторинг', 'Monitoring'), icon: Activity },
     { to: '/activity', label: tr('Журнал действий', 'Activity log'), icon: History },
     { to: '/profile', label: tr('Профиль', 'Profile'), icon: UserRound },
     { to: '/security', label: tr('Безопасность', 'Security'), icon: ShieldCheck },
-    { to: '/subscriptions', label: tr('Тарифы', 'Plans'), icon: Layers },
-    { to: '/transactions', label: tr('Транзакции', 'Transactions'), icon: CreditCard },
+    ...(profile?.local_mode === false
+      ? [{ to: '/subscriptions', label: tr('Тарифы', 'Plans'), icon: Layers }]
+      : []),
+    ...(profile?.local_mode === false
+      ? [{ to: '/transactions', label: tr('Транзакции', 'Transactions'), icon: CreditCard }]
+      : []),
     ...(profile?.is_staff
       ? [{ to: '/admin', label: tr('Администрирование', 'Administration'), icon: Users }]
       : []),

@@ -1,6 +1,7 @@
+from django.db import transaction
 from rest_framework import serializers
 
-from .models import Server
+from .models import Server, ServerMetric, ServerWatch, WatchEvent
 
 
 class ServerSerializer(serializers.ModelSerializer):
@@ -102,6 +103,25 @@ class ServerSerializer(serializers.ModelSerializer):
             elif not data.get('passphrase'):
                 data.pop('passphrase', None)
         return data
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        current = (
+            Server.objects.select_for_update()
+            .filter(pk=instance.pk, updated_at=instance.updated_at)
+            .first()
+        )
+        if current is None:
+            raise serializers.ValidationError('Подключение изменилось. Повторите проверку.')
+        if 'checked_at' in validated_data:
+            ServerWatch.objects.filter(server=current).delete()
+            if any(
+                validated_data.get(k, getattr(current, k)) != getattr(current, k)
+                for k in ('host', 'port')
+            ):
+                ServerMetric.objects.filter(server=current).delete()
+                WatchEvent.objects.filter(server=current).delete()
+        return super().update(current, validated_data)
 
 
 class ServerListSerializer(serializers.ModelSerializer):

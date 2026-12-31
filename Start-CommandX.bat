@@ -11,12 +11,7 @@ if not exist ".venv\commandx.ready" (
 )
 "%PY%" backend\init_env.py || goto fail
 "%PY%" backend\manage.py migrate --noinput || goto fail
-if not exist frontend\dist\index.html (
-  pushd frontend
-  call npm.cmd ci --no-audit || goto fail
-  call npm.cmd run build || goto fail
-  popd
-)
+"%PY%" backend\ensure_client.py || goto fail
 "%PY%" backend\launch.py || goto fail
 exit /b 0
 :fail

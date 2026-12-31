@@ -60,6 +60,18 @@ services:
       interval: 15s
       timeout: 6s
       retries: 6
+  monitor:
+    <<: *service
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    command: ["python", "manage.py", "watch_servers"]
+    healthcheck:
+      test: ["CMD","python","-c","import os,time,sys;sys.exit(int(time.time()-os.stat('/tmp/watch-ok').st_mtime>150))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
   orders:
     <<: *service
     restart: unless-stopped

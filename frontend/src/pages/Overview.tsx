@@ -137,9 +137,11 @@ export default function Overview() {
                 <Link to="/servers/create" className="btn">
                   {t('Настроить SSH', 'Set up SSH')} <ChevronRight />
                 </Link>
-                <Link to="/cloud" className="text orange">
-                  {t('Посмотреть аренду', 'View VPS rentals')}
-                </Link>
+                {profile?.local_mode === false && (
+                  <Link to="/cloud" className="text orange">
+                    {t('Посмотреть аренду', 'View VPS rentals')}
+                  </Link>
+                )}
               </div>
             </div>
           ) : (
@@ -241,14 +243,16 @@ export default function Overview() {
             <Notifications full />
           </div>
           <Inbox compact />
-          <Link to="/cloud" className="cloud-short">
-            <Cloud />
-            <div>
-              <strong>{t('Аренда VPS', 'VPS rentals')}</strong>
-              <p>{t('Доступные конфигурации и продление', 'Configurations and renewals')}</p>
-            </div>
-            <ChevronRight />
-          </Link>
+          {profile?.local_mode === false && (
+            <Link to="/cloud" className="cloud-short">
+              <Cloud />
+              <div>
+                <strong>{t('Аренда VPS', 'VPS rentals')}</strong>
+                <p>{t('Доступные конфигурации и продление', 'Configurations and renewals')}</p>
+              </div>
+              <ChevronRight />
+            </Link>
+          )}
           <Link to="/security" className="cloud-short">
             <ShieldCheck />
             <div>

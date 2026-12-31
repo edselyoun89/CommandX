@@ -289,3 +289,26 @@ class CheckoutOrder(models.Model):
             ),
             models.CheckConstraint(condition=models.Q(amount__gt=0), name='positive_checkout_amount'),
         ]
+
+
+class ServerWatch(models.Model):
+    server = models.OneToOneField(Server, on_delete=models.CASCADE, related_name='watch')
+    interval = models.PositiveSmallIntegerField(default=5)
+    cpu = models.PositiveSmallIntegerField(default=90)
+    memory = models.PositiveSmallIntegerField(default=90)
+    disk = models.PositiveSmallIntegerField(default=85)
+    next_run = models.DateTimeField(db_index=True, null=True)
+    sampled_at = models.DateTimeField(null=True)
+    status = models.CharField(max_length=32, default='', blank=True)
+    alerts = models.JSONField(default=list)
+
+
+class WatchEvent(models.Model):
+    server = models.ForeignKey(Server, on_delete=models.CASCADE, related_name='watch_events')
+    kind = models.CharField(max_length=24)
+    value = models.FloatField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at','-pk']
+        indexes = [models.Index(fields=['server','-created_at'])]

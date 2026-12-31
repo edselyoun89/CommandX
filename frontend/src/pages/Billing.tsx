@@ -94,12 +94,32 @@ export default function Billing({ cloud = false }: { cloud?: boolean }) {
     },
   })
   if (!catalog.data) return catalog.isLoading ? <Loading /> : <Failure retry={catalog.refetch} />
+  if (!profile) return <Loading />
+  if (profile.local_mode)
+    return (
+      <div className="stack billing-page">
+        <Title title={t('Локальная установка', 'Local installation')} />
+        <p>
+          {t(
+            'Свои SSH-серверы доступны без подписки. Приём платежей и аренда VPS здесь отключены.',
+            'Use your own SSH servers without a subscription. Checkout and VPS rentals are disabled here.',
+          )}
+        </p>
+        <div className="row wrap">
+          <Link className="btn primary" to="/servers/create">
+            {t('Добавить сервер', 'Add server')}
+          </Link>
+          <Link className="btn" to="/servers">
+            {t('Мои серверы', 'My servers')}
+          </Link>
+        </div>
+      </div>
+    )
   const d = catalog.data
-  const blocked = !!d.pending || pay.isPending || d.mode === 'off' || !!profile?.local_mode
+  const blocked = !!d.pending || pay.isPending || d.mode === 'off'
   const pending = d.pending
   const result = pending || d.recent.find((o) => o.id === (pay.data?.id || query.get('order')))
   const offer = d.offers.find((o) => o.sku === sku) || d.offers.find((o) => o.available)
-  const local = profile?.local_mode
   const plans = '/subscriptions'
   const rentals = '/cloud'
   function ask(plan: string, amount: string, config?: Offer, renewal?: string) {
@@ -123,9 +143,9 @@ export default function Billing({ cloud = false }: { cloud?: boolean }) {
       </Title>
       <div className="credit-strip row wrap">
         <div>
-          <b className="orange">{local ? t('Локально', 'Local') : d.plan.toUpperCase()}</b>
+          <b className="orange">{d.plan.toUpperCase()}</b>
           {t('Свои серверы', 'Own servers')} · {d.connections}
-          {!local && ' / ' + d.limits[d.plan]}
+          {' / ' + d.limits[d.plan]}
           {d.plan !== 'free' && (
             <>
               {' '}
@@ -137,27 +157,18 @@ export default function Billing({ cloud = false }: { cloud?: boolean }) {
           {t('Добавить сервер', 'Add server')} <ArrowRight />
         </Link>
       </div>
-      {local ? (
+      {d.mode !== 'live' && (
         <p>
-          {t(
-            'В локальной установке свои подключения доступны без подписки. Оплата и выдача VPS отключены.',
-            'Local installations allow your own connections without a plan. Checkout and VPS sales are disabled.',
-          )}
+          {d.mode === 'test'
+            ? t(
+                'Тестовый магазин. Оплата не активирует услуги.',
+                'Test shop. Payments do not grant services.',
+              )
+            : t(
+                'Приём платежей пока закрыт. Бесплатные подключения доступны.',
+                'Checkout is closed. Free connections are available.',
+              )}
         </p>
-      ) : (
-        d.mode !== 'live' && (
-          <p>
-            {d.mode === 'test'
-              ? t(
-                  'Тестовый магазин. Оплата не активирует услуги.',
-                  'Test shop. Payments do not grant services.',
-                )
-              : t(
-                  'Приём платежей пока закрыт. Бесплатные подключения доступны.',
-                  'Checkout is closed. Free connections are available.',
-                )}
-          </p>
-        )
       )}
       {result && (
         <div className="box stack" role="status">
@@ -334,7 +345,7 @@ export default function Billing({ cloud = false }: { cloud?: boolean }) {
                       autoComplete="off"
                       maxLength={1024}
                       onChange={(e) => setSSH(e.target.value)}
-                      placeholder="ssh-ed25519 AAAA…"
+                      placeholder={t('Открытый ключ ED25519', 'ED25519 public key')}
                     />
                   </label>
                   <button

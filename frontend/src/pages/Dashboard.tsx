@@ -183,8 +183,8 @@ export default function Dashboard({ mode = 'servers' }: { mode?: Mode }) {
               ? tr('Папки на компьютере с CommandX', 'Folders on the computer running CommandX')
               : metrics
                 ? tr(
-                    'Последние замеры за 30 минут. Откройте сервер для сбора новых данных.',
-                    'Latest readings from the last 30 minutes. Open a server to collect new samples.',
+                    'Последние замеры за 30 минут. Включите фоновый сбор в мониторинге сервера.',
+                    'Latest readings from the last 30 minutes. Enable background collection in the server’s Monitoring tab.',
                   )
                 : tr('Подключения по SSH · ', 'SSH connections · ') + all.length}
           </p>

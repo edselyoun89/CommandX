@@ -1,3 +1,4 @@
+import { watchLabels } from '../watchLabels'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -7,6 +8,7 @@ import { tr as t } from '../locale'
 import { Loading, Failure, Modal, date } from '../ui'
 
 const headings: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(watchLabels).map(([k, v]) => ['watch_' + k, v])),
   ssh: t('Проверка SSH не прошла', 'SSH check failed'),
   expiring: t('Срок скоро истекает', 'Expires soon'),
   expired: t('Срок истёк', 'Expired'),
@@ -46,14 +48,19 @@ export function Inbox({ close, compact = false }: { close?: () => void; compact?
           <p>{t('Новых уведомлений нет', 'No new notifications')}</p>
           <small>
             {t(
-              'Здесь появятся результаты неудачных проверок SSH, платежи и напоминания о продлении.',
-              'Failed SSH checks, payments and renewal reminders appear here.',
+              'Здесь появятся ошибки SSH и события мониторинга.',
+              'SSH failures and monitoring events appear here.',
             )}
           </small>
         </div>
       )}
       {items.map((e) => {
-        const Icon = e.kind === 'ssh' ? ShieldAlert : e.kind.startsWith('expir') ? Clock : CreditCard
+        const Icon =
+          e.kind === 'ssh' || e.kind.startsWith('watch_')
+            ? ShieldAlert
+            : e.kind.startsWith('expir')
+              ? Clock
+              : CreditCard
         return (
           <Link
             key={e.id}
