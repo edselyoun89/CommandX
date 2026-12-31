@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { Brand, Language, Theme } from '../ui'
 import { Guide } from '../components/Guide'
-import Rack from '../components/Rack'
+import Orbit from '../components/Orbit'
 import { useAuth } from '../hooks/useAuth'
 import './Home.css'
 
@@ -41,6 +41,7 @@ export default function Home() {
         <header className="land-head row">
           <Brand />
           <nav className="row">
+            <a href="#plans">{tr('Тарифы', 'Plans')}</a>
             <a href="#workspace">{tr('Возможности', 'Features')}</a>
             <a href="#protection">{tr('Безопасность', 'Security')}</a>
             <button className="text" onClick={() => set(true)}>
@@ -66,17 +67,16 @@ export default function Home() {
             <div>
               <div className="eyebrow">
                 <i />
-                {tr('Рабочее пространство для Linux', 'Linux workspace')}{' '}
+                {tr('Панель управления Linux', 'Linux workspace')}{' '}
               </div>
               <h1>
                 {tr('Все серверы.', 'Your servers.')}
                 <br />
-                {tr('Одна панель', 'One panel')}
-                <span>.</span>
+                <span>{tr('Одна точка.', 'One place.')}</span>
               </h1>
               <p>
                 {tr(
-                  'Соберите сайты, ботов и API по проектам. Открывайте терминал, правьте файлы и проверяйте нагрузку в браузере.',
+                  'Соберите серверы сайтов, ботов и API в одной панели. Работайте по SSH, меняйте файлы и следите за нагрузкой.',
                   'Group websites, bots and APIs by project. Open a terminal, edit files and check server load in your browser.',
                 )}{' '}
               </p>
@@ -90,13 +90,7 @@ export default function Home() {
                 </a>
               </div>
             </div>
-            <div className="rack-stage">
-              <div className="rack-mark">
-                <span>CommandX</span>
-                <b>Linux / SSH</b>
-              </div>
-              <Rack />
-            </div>
+            <Orbit />
           </section>
           <section className="home-tools" id="workspace">
             {(
@@ -134,15 +128,20 @@ export default function Home() {
               </article>
             ))}
           </section>
-          {plans?.local === false ? (
-            <section className="try-cloud">
+          {plans ? (
+            <section id="plans" className="try-cloud">
               <div className="stack">
                 <div className="eyebrow">
                   <i />
                   {tr('Тарифы CommandX', 'CommandX plans')}
                 </div>
-                <h2>{tr('Два своих сервера бесплатно', 'Connect two servers for free')}</h2>
+                <h2>
+                  {plans.local
+                    ? tr('Локально — без лимита серверов', 'Unlimited servers locally')
+                    : tr('Два своих сервера бесплатно', 'Connect two servers for free')}
+                </h2>
                 <p>
+                  {plans.local && tr('В облачной версии · ', 'Hosted plans · ')}
                   {['pro', 'plus']
                     .map(
                       (k) =>
@@ -160,8 +159,8 @@ export default function Home() {
                   )}
                 </p>
               </div>
-              <Link className="btn" to={token ? '/subscriptions' : '/register'}>
-                {tr('Начать бесплатно', 'Start free')}
+              <Link className="btn" to={token ? '/billing' : '/register'}>
+                {token ? tr('Все тарифы', 'View plans') : tr('Начать бесплатно', 'Start free')}
                 <ArrowRight />
               </Link>
             </section>

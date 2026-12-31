@@ -1,6 +1,7 @@
 """Direct orders. A webhook is only a wake-up call; the merchant API is authoritative."""
 
 from datetime import timedelta
+from decimal import Decimal
 from uuid import uuid4
 
 from django.conf import settings
@@ -23,6 +24,7 @@ def order_info(order):
     return {
         'id': str(order.pk),
         'plan': order.plan,
+        'source': order.source,
         'amount': str(order.amount),
         'state': 'review' if order.refund_review else order.state,
         'test': order.sandbox,
@@ -61,7 +63,8 @@ def public_plans(request):
 @api_view(['GET'])
 def catalog(request):
     user = request.user
-    plan = active_plan(user.profile)
+    profile = UserProfile.objects.get(user=user)
+    plan = active_plan(profile)
     busy = set(Order.objects.filter(slot__isnull=False).values_list('slot', flat=True))
     offers = (
         [
@@ -81,6 +84,8 @@ def catalog(request):
     return Response(
         {
             'mode': mode(user),
+            'balance': format(profile.balance, '.2f'),
+            'wallet_hold': history.filter(plan='deposit', refund_review=True).exists(),
             'plan': plan,
             'limits': HOST_LIMITS,
             'days': PLAN_DAYS,
@@ -101,13 +106,19 @@ def reserve(user, data):
     if mode(user) == 'off':
         raise yookassa.Unavailable()
     profile = UserProfile.objects.select_for_update().get(user=user)
-    plan = serializers.ChoiceField(choices=[*PLAN_PRICES, 'vps', 'renew']).run_validation(
+    plan = serializers.ChoiceField(choices=[*PLAN_PRICES, 'vps', 'renew', 'deposit']).run_validation(
         data.get('plan')
     )
     key = serializers.UUIDField().run_validation(data.get('id'))
     if key.version != 4:
         raise ValidationError('Некорректный номер заказа')
+    source = serializers.ChoiceField(choices=['gateway', 'balance']).run_validation(
+        data.get('source', 'gateway')
+    )
+    if source == 'balance' and (plan == 'deposit' or mode(user) != 'live'):
+        raise ValidationError('Недоступный способ оплаты')
     values = {
+        'source': source,
         'user': user,
         'merchant': settings.YOOKASSA_SHOP_ID,
         'sandbox': settings.YOOKASSA_MODE == 'test',
@@ -116,7 +127,8 @@ def reserve(user, data):
     previous = Order.objects.filter(user=user, pk=key).first()
     if previous:
         if (
-            previous.plan != plan
+            previous.source != source
+            or previous.plan != plan
             or str(previous.amount) != data.get('expected_amount')
             or (plan in ('vps', 'renew') and previous.spec['sku'] != data.get('sku'))
             or (plan == 'vps' and previous.spec['key'] != rentals.public_key(data.get('public_key')))
@@ -126,7 +138,14 @@ def reserve(user, data):
         return previous
     if Order.objects.filter(user=user, state__in=('pending', 'review')).exists():
         raise ValidationError('Сначала завершите предыдущий заказ')
-    if plan in PLAN_PRICES:
+    if plan == 'deposit':
+        amount = serializers.DecimalField(
+            max_digits=10, decimal_places=2, min_value=Decimal('1.00'), max_value=Decimal('99999999.99')
+        ).run_validation(data.get('expected_amount'))
+        if profile.balance + amount > Decimal('99999999.99'):
+            raise ValidationError('Превышен лимит баланса')
+        values['amount'] = amount
+    elif plan in PLAN_PRICES:
         if not can_extend(profile, plan):
             raise ValidationError('Дождитесь окончания действующего тарифа')
         values['amount'] = PLAN_PRICES[plan]
@@ -138,13 +157,39 @@ def reserve(user, data):
         values.update(rentals.quote(user, data, plan))
     if str(values['amount']) != data.get('expected_amount'):
         raise ValidationError('Цена изменилась. Обновите страницу.')
-    return Order.objects.create(pk=key, **values)
+    order = Order.objects.create(pk=key, **values)
+    if source == 'balance':
+        if Order.objects.filter(user=user, plan='deposit', refund_review=True).exists():
+            raise ValidationError('Операции с балансом приостановлены до проверки возврата')
+        if profile.balance < order.amount:
+            raise ValidationError('Недостаточно средств на балансе')
+        order.state = 'paid'
+        fulfill(order)
+        if order.state != 'paid':
+            raise ValidationError('Услуга сейчас недоступна')
+        profile.balance -= order.amount
+        profile.save(update_fields=['balance'])
+        order.save()
+    return order
 
 
 def fulfill(order):
     profile = UserProfile.objects.select_for_update().get(user_id=order.user_id)
     if order.sandbox:
         order.slot = None
+        return
+    if order.plan == 'deposit':
+        if profile.balance + order.amount > Decimal('99999999.99'):
+            order.state = 'review'
+            return
+        profile.balance += order.amount
+        profile.save(update_fields=['balance'])
+        order.entry = Transaction.objects.create(
+            user_id=order.user_id,
+            transaction_type='deposit',
+            amount=order.amount,
+            description='Пополнение баланса через ЮKassa',
+        )
         return
     if order.plan in PLAN_PRICES:
         if not can_extend(profile, order.plan):
@@ -244,7 +289,9 @@ class Notice(APIView):
                         and refunded.get('currency') == order.currency
                         and refunded.get('value', '0.00') != '0.00'
                     ):
-                        Order.objects.filter(pk=order.pk).update(refund_review=True)
+                        with transaction.atomic():
+                            UserProfile.objects.select_for_update().get(user_id=order.user_id)
+                            Order.objects.filter(pk=order.pk).update(refund_review=True)
                         Order.objects.filter(pk=order.pk, machine='queued').update(machine='review')
             return Response(status=200)
         if event not in ('payment.succeeded', 'payment.canceled'):

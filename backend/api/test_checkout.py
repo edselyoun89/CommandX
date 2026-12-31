@@ -152,6 +152,68 @@ class CheckoutTests(APITestCase):
         self.assertEqual(self.submit().status_code, 503)
         self.request.assert_not_called()
 
+    def test_top_up_and_balance_purchase_are_idempotent(self):
+        uid = str(uuid4())
+        self.submit(id=uid, plan='deposit', expected_amount='600.50')
+        self.assertEqual(self.client.get('/api/billing/').data['balance'], '0.00')
+        self.status = 'succeeded'
+        order = Order.objects.get(pk=uid)
+        self.notice(order)
+        self.notice(order)
+        self.assertEqual(self.client.get('/api/billing/').data['balance'], '600.50')
+        self.request.reset_mock()
+        sub = str(uuid4())
+        for _ in range(2):
+            self.assertEqual(self.submit(id=sub, source='balance').data['state'], 'paid')
+        self.assertEqual(self.submit(id=sub, source='gateway').status_code, 400)
+        self.assertEqual(self.client.get('/api/billing/').data['balance'], '400.50')
+        self.assertEqual(self.rent(source='balance').data['machine'], 'queued')
+        self.assertEqual(self.client.get('/api/billing/').data['balance'], '10.50')
+        self.assertEqual(Transaction.objects.count(), 3)
+        self.request.assert_not_called()
+
+    def test_bad_topups_and_insufficient_funds_do_not_create_orders(self):
+        for amount in ['-1.00', '0.00', '1.001', 'NaN', '999999999.00']:
+            self.assertEqual(self.submit(plan='deposit', expected_amount=amount).status_code, 400)
+        self.assertEqual(self.submit(plan='deposit', source='balance').status_code, 400)
+        self.assertEqual(self.submit(source='balance').status_code, 400)
+        self.assertFalse(Order.objects.exists())
+        self.request.assert_not_called()
+
+    def test_refund_freezes_wallet(self):
+        self.status = 'succeeded'
+        self.submit(plan='deposit')
+        self.override = {'refunded_amount': {'currency': 'RUB', 'value': '200.00'}}
+        self.client.post(
+            '/api/billing/notice/',
+            {'event': 'refund.succeeded', 'object': {'payment_id': Order.objects.get().payment_id}},
+            format='json',
+        )
+        self.assertTrue(self.client.get('/api/billing/').data['wallet_hold'])
+        self.assertEqual(self.submit(source='balance').status_code, 400)
+        self.assertEqual(Order.objects.count(), 1)
+
+    @override_settings(LOCAL_MODE=True)
+    def test_offline_order_does_not_mutate_balance(self):
+        for plan in ['pro', 'deposit', 'vps']:
+            self.assertEqual(self.submit(plan=plan).status_code, 503)
+        self.assertEqual(self.client.get('/api/billing/').data['balance'], '0.00')
+        self.assertFalse(Order.objects.exists())
+        self.assertFalse(Transaction.objects.exists())
+        self.request.assert_not_called()
+
+    @override_settings(YOOKASSA_MODE='test', YOOKASSA_SECRET='test_fixture')
+    def test_test_shop_does_not_credit_wallet(self):
+        self.user.is_staff = True
+        self.user.save()
+        self.status = 'succeeded'
+        result = self.submit(plan='deposit', expected_amount='15.70')
+        self.assertTrue(result.data['test'])
+        self.assertEqual(result.data['state'], 'paid')
+        self.assertFalse(Transaction.objects.exists())
+        self.assertEqual(self.client.get('/api/billing/').data['balance'], '0.00')
+        self.assertEqual(self.submit(source='balance').status_code, 400)
+
     def test_paid_rental(self):
         self.assertEqual(self.rent().status_code, 403)
         self.subscribe()
@@ -249,6 +311,14 @@ class CheckoutTests(APITestCase):
             sent = conn.return_value.request.call_args
             self.assertEqual(sent.kwargs['headers']['Idempotence-Key'], str(order.pk))
             self.assertEqual(json.loads(sent.kwargs['body'])['amount']['value'], '200.00')
+            order.plan = 'deposit'
+            yookassa.request(order)
+            topup = json.loads(conn.return_value.request.call_args.kwargs['body'])
+            self.assertEqual(
+                topup['confirmation']['return_url'],
+                f'https://panel.example.org/payments?order={order.pk}',
+            )
+            self.assertIn('Пополнение баланса', topup['description'])
             order.payment_id = 'abc'
             yookassa.request(order)
             self.assertEqual(conn.return_value.request.call_args.args, ('GET', '/v3/payments/abc'))

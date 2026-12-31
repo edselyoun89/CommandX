@@ -25,15 +25,18 @@ export default function App() {
         <Route path="/register" element={token ? <Navigate to="/profile" replace /> : <Login register />} />
         <Route element={token ? <Layout /> : <Navigate to="/login" replace />}>
           <Route path="/billing" element={<Billing />} />
-          <Route path="/billing/vps" element={<Billing cloud />} />
-          <Route path="/cloud" element={<Billing cloud />} />
-          <Route path="/cloud/:id" element={<Billing cloud />} />
+          <Route path="/billing/vps" element={<Billing page="cloud" />} />
+          <Route path="/cloud" element={<Billing page="cloud" />} />
+          <Route path="/cloud/:id" element={<Billing page="cloud" />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/security" element={<Security />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/transactions" element={<Transactions />} />
-          <Route path="/deposit" element={<Navigate to="/subscriptions" replace />} />
-          <Route path="/subscriptions" element={<Billing />} />
+          <Route path="/deposit" element={<Billing page="balance" />} />
+          <Route path="/subscriptions" element={<Billing page="subscription" />} />
+          <Route path="/payments" element={<Billing page="payments" />} />
+          <Route path="/balance" element={<Navigate to="/deposit" replace />} />
+          <Route path="/tariffs" element={<Navigate to="/billing" replace />} />
           <Route path="/servers" element={<Dashboard />} />
           <Route path="/servers/create" element={<CreateServer />} />
           <Route path="/servers/:id" element={<ServerDetail />} />

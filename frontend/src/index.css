@@ -1,45 +1,41 @@
-@import '@fontsource/ibm-plex-sans/latin-400.css';
-@import '@fontsource/ibm-plex-sans/cyrillic-400.css';
-@import '@fontsource/ibm-plex-sans/latin-500.css';
-@import '@fontsource/ibm-plex-sans/cyrillic-500.css';
-@import '@fontsource/ibm-plex-sans/latin-600.css';
-@import '@fontsource/ibm-plex-sans/cyrillic-600.css';
+@import '@fontsource-variable/manrope/wght.css';
+@import '@fontsource-variable/unbounded/wght.css';
 @import '@fontsource-variable/jetbrains-mono/wght.css';
 :root {
   color-scheme: dark;
-  --bg: #111214;
-  --panel: #151619;
-  --surface: #191b1e;
-  --high: #202226;
-  --hover: #272a2f;
-  --line: #303238;
-  --edge: #41444b;
-  --text: #f1f2f4;
-  --sub: #adb2bb;
-  --muted: #999faa;
-  --accent: #f08a4b;
-  --over: #f79b62;
+  --bg: #06121f;
+  --panel: #091827;
+  --surface: #0d1e30;
+  --high: #122538;
+  --hover: #16324b;
+  --line: #243d53;
+  --edge: #405e75;
+  --text: #eef7ff;
+  --sub: #9bbacd;
+  --muted: #8facc0;
+  --accent: #79d7ff;
+  --over: #a4e6ff;
   --green: #63c295;
   --red: #fa8985;
   --blue: #8ebaf4;
   --mono: 'JetBrains Mono Variable', monospace;
-  --r: 6px;
+  --r: 10px;
   --pad: clamp(20px, 3vw, 48px);
 }
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg: #f8f8f7;
-  --panel: #f0f1f1;
+  --bg: #f5f9fc;
+  --panel: #eaf2f8;
   --surface: #fff;
-  --high: #ecedee;
-  --hover: #e6e7e8;
-  --line: #d6d8da;
-  --edge: #b9bdc2;
-  --text: #1b1d21;
-  --sub: #50545c;
-  --muted: #626770;
-  --accent: #ab4509;
-  --over: #913402;
+  --high: #e2eef6;
+  --hover: #d7e9f4;
+  --line: #c9dbe7;
+  --edge: #9bbacd;
+  --text: #122538;
+  --sub: #405267;
+  --muted: #4c6578;
+  --accent: #01669c;
+  --over: #03365b;
   --green: #13754a;
   --red: #b0222a;
   --blue: #235f99;
@@ -50,7 +46,7 @@
 body {
   margin: 0;
   font:
-    15px/1.5 'IBM Plex Sans',
+    15px/1.5 'Manrope Variable',
     sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -71,7 +67,7 @@ h1,
 h2,
 h3,
 h4 {
-  font-weight: 600;
+  font-weight: 680;
   line-height: 1.2;
   letter-spacing: -0.025em;
 }
@@ -264,7 +260,8 @@ hr {
   margin: 18px 0;
 }
 .brand {
-  font-size: 23px;
+  font-family: 'Unbounded Variable', sans-serif;
+  font-size: 20px;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -732,4 +729,40 @@ kbd {
     animation: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+.side .brand {
+  font-size: 17px;
+}
+.side nav a.active,
+.drawer nav a.active {
+  background: var(--high);
+  color: var(--accent);
+}
+.side nav a {
+  font-size: 14px;
+  font-weight: 550;
+  min-height: 38px;
+  letter-spacing: -0.012em;
+}
+.side nav hr {
+  margin-block: 12px;
+}
+.side .brand {
+  margin-bottom: 10px;
+}
+.side-end {
+  padding-top: 12px;
+}
+.shell .page-title h1,
+.auth-page h1 {
+  font-weight: 650;
+  letter-spacing: -0.046em;
+}
+.shell .ops-title h1 {
+  font-weight: 610;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }

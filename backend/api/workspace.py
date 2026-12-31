@@ -104,8 +104,12 @@ def snapshot(profile):
             expiry(f'vps-{o.pk}', o.spec.get('name', 'VPS'), o.expires_at, '/cloud')
         for o in orders.filter(updated_at__gte=now - timedelta(days=30)).order_by('-updated_at')[:24]:
             kind = 'review' if o.refund_review or o.machine == 'review' else o.state
-            path = '/cloud' if o.plan in ('vps', 'renew') else '/subscriptions'
-            title = o.spec.get('name', o.plan.upper()) + ' · ' + str(o.amount) + ' ₽'
+            path = f'/payments?order={o.pk}'
+            title = (
+                (o.spec.get('name', o.plan.upper()) + ' · ' if o.plan != 'deposit' else '')
+                + str(o.amount)
+                + ' ₽'
+            )
             event(
                 f'order-{o.pk}-{kind}',
                 kind,

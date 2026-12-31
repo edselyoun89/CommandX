@@ -55,11 +55,6 @@
 .auth-page form {
   margin-top: 30px;
 }
-.auth-page .rack {
-  width: 100%;
-  margin: 0;
-  color: var(--sub);
-}
 .auth-page .primary {
   margin-top: 6px;
   min-height: 46px;
@@ -425,7 +420,7 @@ body:has(.console.full) {
 }
 .terminal-tools {
   border-bottom: 1px solid var(--line);
-  font-family: 'IBM Plex Sans', sans-serif;
+  font-family: 'Manrope Variable', sans-serif;
 }
 .terminal-tools > .row {
   gap: 4px;
@@ -577,9 +572,6 @@ body:has(.console.full) {
   .auth-page main > div {
     width: min(420px, 100%);
     margin: auto;
-  }
-  .auth-page .rack {
-    display: none;
   }
   .auth-page main {
     min-height: 0;

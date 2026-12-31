@@ -285,3 +285,42 @@
 .billing-page .plan-list p {
   line-height: 1.55;
 }
+
+.billing-page .plan-list .box {
+  padding: clamp(18px, 2.1vw, 36px);
+  border-radius: 16px;
+  gap: 22px;
+}
+.billing-page .plan-list h2 {
+  font:
+    550 16px 'Unbounded Variable',
+    sans-serif;
+  letter-spacing: 0.015em;
+}
+.billing-page .plan-list .bill-price {
+  font-weight: 680;
+}
+.billing-page .plan-list button,
+.billing-page .plan-list .btn {
+  border-radius: 32px;
+  min-height: 44px;
+}
+.billing-page .plan-list .active-plan {
+  border-color: var(--edge);
+}
+.billing-page .plan-list .box:has(.primary) {
+  border-color: var(--accent);
+  background: var(--high);
+}
+.billing-page .plan-list .box {
+  transition: transform 0.22s;
+}
+.payment-entry small {
+  display: block;
+  color: var(--sub);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .billing-page .plan-list .box:hover {
+    transform: translateY(-3px);
+  }
+}

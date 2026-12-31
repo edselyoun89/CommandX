@@ -5,7 +5,7 @@ import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { Brand, Language, Theme, errorText } from '../ui'
 import { authApi } from '../api/auth'
 import { useAuth } from '../hooks/useAuth'
-import Rack from '../components/Rack'
+import Orbit from '../components/Orbit'
 import axios from 'axios'
 export default function Login({ register = false }: { register?: boolean }) {
   const { login } = useAuth()
@@ -135,7 +135,7 @@ export default function Login({ register = false }: { register?: boolean }) {
             </button>
           </form>
         </div>
-        <Rack />
+        <Orbit />
       </main>
     </div>
   )

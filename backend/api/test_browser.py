@@ -93,6 +93,9 @@ class BrowserSmoke(LiveServerTestCase):
                             '/billing',
                             '/billing/vps',
                             '/',
+                            '/payments',
+                            '/deposit',
+                            '/login',
                             '/subscriptions',
                             '/profile',
                         )
@@ -192,7 +195,22 @@ class BrowserSmoke(LiveServerTestCase):
                 self.assertNotIn('демо', page.locator('body').inner_text().lower())
                 page.goto(self.live_server_url + '/subscriptions')
                 page.locator('.billing-page').wait_for()
-                self.assertEqual(page.locator('.plan-list').count(), 0)
+                self.assertEqual(page.locator('.plan-list').count(), 1)
+                page.locator('.plan-list button.primary').click()
+                page.locator('dialog input[type=checkbox]').check()
+                self.assertTrue(page.locator('dialog button.primary').is_disabled())
+                page.keyboard.press('Escape')
+                page.goto(self.live_server_url + '/deposit')
+                page.fill('input[name=amount]', '0.009')
+                self.assertTrue(page.locator('.billing-page form button.primary').is_disabled())
+                page.fill('input[name=amount]', '500,50')
+                page.locator('.billing-page form button.primary').click()
+                page.locator('dialog input[type=checkbox]').check()
+                self.assertIn('500,50', page.locator('dialog').inner_text())
+                self.assertTrue(page.locator('dialog button.primary').is_disabled())
+                page.keyboard.press('Escape')
+                page.goto(self.live_server_url + '/payments')
+                page.get_by_text('Платежей пока нет.', exact=False).wait_for()
                 page.goto(self.live_server_url + '/security')
                 page.get_by_role('button', name='Настроить').first.click()
                 page.fill('input[type=password]', 'Px!7198Snow')
@@ -211,6 +229,9 @@ class BrowserSmoke(LiveServerTestCase):
                     '/billing/vps',
                     '/transactions',
                     '/deposit',
+                    '/payments',
+                    '/balance',
+                    '/tariffs',
                     '/admin',
                     '/overview',
                     '/activity',
@@ -232,7 +253,7 @@ class BrowserSmoke(LiveServerTestCase):
                     inspect_layout(route)
                 page.set_viewport_size({'width': 390, 'height': 844})
                 page.get_by_role('button', name='Open menu').click()
-                self.assertEqual(page.locator('dialog').get_by_role('link', name='Plans').count(), 0)
+                self.assertEqual(page.locator('dialog').get_by_role('link', name='Plans').count(), 1)
                 page.locator('dialog').get_by_role('link', name='Monitoring', exact=True).click()
                 page.wait_for_url('**/monitoring')
                 page.locator('.lang').click()

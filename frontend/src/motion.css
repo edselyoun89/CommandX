@@ -60,32 +60,6 @@
       translate: 0 0;
     }
   }
-  @keyframes rack-in {
-    from {
-      translate: 0 -22px;
-      opacity: 0.5;
-    }
-    to {
-      translate: 0 0;
-      opacity: 1;
-    }
-  }
-  @keyframes signal {
-    0%,
-    32%,
-    44%,
-    100% {
-      opacity: 1;
-    }
-    37%,
-    49%,
-    62% {
-      opacity: 0.24;
-    }
-    55% {
-      opacity: 0.85;
-    }
-  }
   @keyframes reveal {
     from {
       opacity: 0.3;
@@ -118,42 +92,6 @@
     to {
       opacity: 0.4;
     }
-  }
-  @keyframes cursor {
-    50% {
-      opacity: 0.25;
-    }
-  }
-  .unit {
-    animation: rack-in 0.64s cubic-bezier(0.16, 0.76, 0.28, 1) backwards;
-    transition: translate 0.42s cubic-bezier(0.25, 0.68, 0.22, 1);
-  }
-  .unit-0 {
-    animation-delay: 0.14s;
-  }
-  .unit-1 {
-    animation-delay: 0.07s;
-  }
-  .led {
-    animation: signal 3.8s ease-in-out 4;
-  }
-  .led-1 {
-    animation-delay: -0.73s;
-  }
-  .led-2 {
-    animation-delay: -1.6s;
-  }
-  .led-3 {
-    animation-delay: -2.3s;
-  }
-  .unit-0 .led {
-    animation-duration: 4.7s;
-  }
-  .unit-1 .led {
-    animation-duration: 3.1s;
-  }
-  .hero h1 span {
-    animation: cursor 1.4s ease-in-out 3;
   }
   .page:not(:has(.full)),
   .size-choice i svg,
@@ -197,15 +135,6 @@
       color 0.15s;
   }
   @media (hover: hover) {
-    .rack:hover .unit-0 {
-      translate: 0 -11px;
-    }
-    .rack:hover .unit-2 {
-      translate: 0 11px;
-    }
-    .rack:hover .led {
-      animation-iteration-count: infinite;
-    }
     .btn:hover .lucide-arrow-right,
     .rental-row:hover svg:last-child,
     .rental-link:hover svg {

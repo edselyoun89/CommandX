@@ -14,6 +14,9 @@ import {
   UserRound,
   ShieldCheck,
   CreditCard,
+  Boxes,
+  Wallet,
+  ReceiptText,
   Users,
   ChevronRight,
   Menu,
@@ -40,19 +43,16 @@ export default function Layout() {
     { to: '/overview', label: tr('Обзор', 'Overview'), icon: LayoutDashboard },
     { to: '/servers', label: tr('Мои серверы', 'My servers'), icon: Server },
     ...(profile?.local_mode ? [{ to: '/spaces', label: tr('Файлы', 'Files'), icon: FolderOpen }] : []),
-    ...(profile?.local_mode === false
-      ? [{ to: '/cloud', label: tr('Аренда VPS', 'VPS rentals'), icon: Cloud }]
-      : []),
+    { to: '/cloud', label: tr('Аренда VPS', 'VPS rentals'), icon: Cloud },
     { to: '/monitoring', label: tr('Мониторинг', 'Monitoring'), icon: Activity },
     { to: '/activity', label: tr('Журнал действий', 'Activity log'), icon: History },
     { to: '/profile', label: tr('Профиль', 'Profile'), icon: UserRound },
     { to: '/security', label: tr('Безопасность', 'Security'), icon: ShieldCheck },
-    ...(profile?.local_mode === false
-      ? [{ to: '/subscriptions', label: tr('Тарифы', 'Plans'), icon: Layers }]
-      : []),
-    ...(profile?.local_mode === false
-      ? [{ to: '/transactions', label: tr('Транзакции', 'Transactions'), icon: CreditCard }]
-      : []),
+    { to: '/subscriptions', label: tr('Подписка', 'Subscription'), icon: Layers },
+    { to: '/billing', label: tr('Тарифы', 'Plans'), icon: Boxes },
+    { to: '/deposit', label: tr('Баланс', 'Balance'), icon: Wallet },
+    { to: '/payments', label: tr('Платежи', 'Payments'), icon: CreditCard },
+    { to: '/transactions', label: tr('История операций', 'Transactions'), icon: ReceiptText },
     ...(profile?.is_staff
       ? [{ to: '/admin', label: tr('Администрирование', 'Administration'), icon: Users }]
       : []),
@@ -102,7 +102,7 @@ export default function Layout() {
     <nav>
       {nav.map(({ to, label, icon: Icon }) => (
         <div key={to}>
-          {to === '/profile' && <hr />}
+          {(to === '/profile' || to === '/subscriptions') && <hr />}
           <NavLink title={label} to={to} onClick={() => set('')}>
             <Icon />
             <span>{label}</span>

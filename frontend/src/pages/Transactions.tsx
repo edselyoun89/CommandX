@@ -37,10 +37,21 @@ export default function Transactions() {
               {data.map((t) => (
                 <tr key={t.id}>
                   <td className="mono">{date(t.created_at)}</td>
-                  <td>{t.type_display}</td>
+                  <td>
+                    {tr(
+                      t.type_display,
+                      {
+                        deposit: 'Top-up',
+                        subscription_pro: 'PRO subscription',
+                        subscription_plus: 'PLUS subscription',
+                        vps: 'VPS rental',
+                        admin_grant: 'Adjustment',
+                      }[t.type] || t.type_display,
+                    )}
+                  </td>
                   <td>{t.description}</td>
                   <td className="mono">
-                    {t.type.startsWith('subscription') ? '−' : ''}
+                    {t.type.startsWith('subscription') || t.type === 'vps' ? '−' : ''}
                     {t.amount.toFixed(2)} ₽
                   </td>
                 </tr>

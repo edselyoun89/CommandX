@@ -25,25 +25,6 @@ export interface AllocatedServer {
 }
 
 export const paymentApi = {
-  deposit: async (amount: number): Promise<{ message: string; balance: number }> => {
-    const response = await apiClient.post('/payment/deposit/', {
-      amount: amount
-    })
-    return response.data
-  },
-
-  buySubscription: async (subscriptionType: 'pro' | 'plus'): Promise<{
-    message: string
-    subscription_type: string
-    expires_at: string
-    balance: number
-  }> => {
-    const response = await apiClient.post('/payment/buy-subscription/', {
-      subscription_type: subscriptionType
-    })
-    return response.data
-  },
-
   getTransactions: async (): Promise<Transaction[]> => {
     const response = await apiClient.get<Transaction[]>('/payment/transactions/')
     return response.data

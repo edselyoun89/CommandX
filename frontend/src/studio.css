@@ -1,18 +1,4 @@
 /* Server workspace */
-:root {
-  --accent: #ff9557;
-  --over: #ffac73;
-  --panel: #151719;
-  --bg: #101214;
-  --line: #303438;
-}
-:root[data-theme='light'] {
-  --accent: #a6410d;
-  --over: #8a340c;
-  --panel: #f3f4f3;
-  --bg: #fbfbfa;
-  --line: #d5d9db;
-}
 .shell .page {
   max-width: 1570px;
 }

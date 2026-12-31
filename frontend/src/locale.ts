@@ -20,7 +20,8 @@ const notices: Record<string, string> = {
   'Срок настройки истёк. Запросите новый QR-код.': 'Setup timed out. Request a new QR code.',
   'Проверьте код и время устройства': 'Check your code and device time.',
   'Нужен новый код из приложения': 'Enter a fresh code from your authenticator.',
-  'Добавьте проверенный ключ сервера в настройках подключения': 'Add the verified host key in connection settings.',
+  'Добавьте проверенный ключ сервера в настройках подключения':
+    'Add the verified host key in connection settings.',
   'Нужен публичный адрес сервера': 'Enter a public server address.',
   'Сначала выполните успешную проверку SSH': 'Run a successful SSH check first.',
   'Нет данных мониторинга. Проверьте /proc, awk и df.': 'No readings. Check /proc, awk and df.',
@@ -46,6 +47,20 @@ const notices: Record<string, string> = {
   'Проверьте название': 'Check the name.',
   'Доступно до пяти пространств': 'You can create up to five workspaces.',
   'Недостаточно средств на балансе': 'Insufficient balance.',
+  'Недоступный способ оплаты': 'This payment method is unavailable.',
+  'Сначала завершите предыдущий заказ': 'Please finish your previous order first.',
+  'Превышен лимит баланса': 'Balance limit exceeded.',
+  'Цена изменилась. Обновите страницу.': 'The price has changed. Refresh the page.',
+  'Дождитесь окончания действующего тарифа': 'Your current plan must expire first.',
+  'Платёж временно недоступен. Проверьте статус заказа позже.':
+    'Payment is temporarily unavailable. Check your order later.',
+  'Операции с балансом приостановлены до проверки возврата':
+    'Balance payments are on hold pending refund review.',
+  'Для новой аренды нужны подписка и проверка аккаунта':
+    'New rentals require a subscription and a verified account.',
+  'Заказ или конфигурация уже заняты. Обновите страницу.':
+    'This order or configuration is already in use. Refresh the page.',
+  'Услуга сейчас недоступна': 'This service is currently unavailable.',
   'Операция недоступна': 'Operation unavailable.',
   'Каталог недоступен': 'Folder unavailable.',
   'Недопустимый путь': 'Invalid path.',
@@ -62,7 +77,6 @@ export function localizeNotice(data: unknown, failed = false) {
     return typeof item === 'string' && Object.hasOwnProperty.call(notices, item) ? notices[item] : item
   }
   for (const key of Object.keys(values)) {
-    if (failed || key === 'message' || key === 'error')
-      values[key] = translate(values[key])
+    if (failed || key === 'message' || key === 'error') values[key] = translate(values[key])
   }
 }

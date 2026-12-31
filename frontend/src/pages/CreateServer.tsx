@@ -95,9 +95,7 @@ export default function CreateServer() {
             <button className="primary open-form-btn" onClick={() => set(true)}>
               {tr('Ввести данные подключения', 'Enter connection details')} <ArrowRight />
             </button>
-            {!p.local_mode && (
-              <button onClick={() => go('/cloud')}>{tr('Арендовать VPS', 'Rent a VPS')}</button>
-            )}
+            <button onClick={() => go('/cloud')}>{tr('Арендовать VPS', 'Rent a VPS')}</button>
           </section>
         )}
       </div>

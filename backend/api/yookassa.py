@@ -32,7 +32,8 @@ def enabled():
 
 def request(order):
     if (
-        not enabled()
+        order.source != 'gateway'
+        or not enabled()
         or order.merchant != settings.YOOKASSA_SHOP_ID
         or order.sandbox != (settings.YOOKASSA_MODE == 'test')
     ):
@@ -45,7 +46,7 @@ def request(order):
         path += '/' + order.payment_id
     else:
         headers.update({'Content-Type': 'application/json', 'Idempotence-Key': str(order.id)})
-        page = 'cloud' if order.plan in ('vps', 'renew') else 'subscriptions'
+        page = 'payments'
         body = json.dumps(
             {
                 'amount': {'value': str(order.amount), 'currency': order.currency},
@@ -54,7 +55,9 @@ def request(order):
                     'type': 'redirect',
                     'return_url': f'{settings.CHECKOUT_ORIGIN}/{page}?order={order.id}',
                 },
-                'description': f'CommandX {order.spec.get("name", order.plan.upper())} / {PLAN_DAYS} дней',
+                'description': 'CommandX / Пополнение баланса'
+                if order.plan == 'deposit'
+                else f'CommandX {order.spec.get("name", order.plan.upper())} / {PLAN_DAYS} дней',
                 'metadata': {'order_id': str(order.id)},
             }
         ).encode()
