@@ -1,6 +1,6 @@
 # CommandX
 
-[Русский](README.md) · [Releases](https://github.com/edselyoun89/CommandX/releases) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Русский](README.md) · [Roadmap](ROADMAP.md) · [Project board](https://github.com/users/edselyoun89/projects/2/views/1) · [Architecture](docs/ARCHITECTURE.md) · [Releases](https://github.com/edselyoun89/CommandX/releases) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 A browser workspace for developers who manage Linux servers for websites, bots and APIs. Organize hosts by project, check SSH access, run commands, manage files and review resource usage. The interface supports English and Russian, light and dark themes, keyboard shortcuts and reduced motion.
 

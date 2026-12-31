@@ -2,7 +2,7 @@
 
 [![CommandX CI](https://github.com/edselyoun89/CommandX/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/edselyoun89/CommandX/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/github/v/tag/edselyoun89/CommandX?label=version&color=01669c)](https://github.com/edselyoun89/CommandX/releases)
-[English](README.en.md) · [Что изменилось](CHANGELOG.md) · [Разработка](CONTRIBUTING.md) · [Безопасность](SECURITY.md)
+[English](README.en.md) · [План версий](ROADMAP.md) · [Доска задач](https://github.com/users/edselyoun89/projects/2/views/1) · [Архитектура](docs/ARCHITECTURE.md) · [Что изменилось](CHANGELOG.md) · [Разработка](CONTRIBUTING.md) · [Безопасность](SECURITY.md)
 
 **Управление Linux-серверами по SSH из браузера.** Соберите машины сайтов, ботов и API по проектам. Откройте терминал, найдите ошибку в журнале или сравните нагрузку без переключения между приложениями.
 
