@@ -15,9 +15,7 @@ export function mountOrbit(
     b = new T.Group()
   scene.add(a)
   a.add(b)
-  const travellers: [T.Mesh, T.CatmullRomCurve3][] = []
-  const nodeGeometry = new T.SphereGeometry(0.041, 12, 10),
-    packetGeometry = new T.SphereGeometry(0.031, 10, 8)
+  const travellers: T.CatmullRomCurve3[] = []
   function mesh(parent: T.Group, geometry: T.BufferGeometry, material: T.Material, ...pos: number[]) {
     const obj = new T.Mesh(geometry, material)
     if (pos.length) obj.position.fromArray(pos)
@@ -31,8 +29,9 @@ export function mountOrbit(
       y = (lat * pi) / 180
     return new T.Vector3(r * Math.sin(x) * Math.cos(y), r * Math.sin(y), r * Math.cos(x) * Math.cos(y))
   }
-  for (let i = 0; i < 104000; i++) {
-    let lat = (Math.asin((2 * (i + 0.5)) / 104000 - 1) * 180) / pi,
+  const count = host.clientWidth < 540 ? 53000 : 92000
+  for (let i = 0; i < count; i++) {
+    let lat = (Math.asin((2 * (i + 0.5)) / count - 1) * 180) / pi,
       lon = ((i * 137.507764) % 360) - 180
     let offset = (Math.floor(800 + (lon * 800) / 180) + 1600 * Math.floor(400 - (lat * 400) / 180)) * 4
     if (pixels[offset + 3] > 100) xyz.push(...pt(lon, lat).toArray())
@@ -48,7 +47,7 @@ export function mountOrbit(
   }
   mesh(
     b,
-    new T.SphereGeometry(rad - 0.02, 128, 96),
+    new T.SphereGeometry(rad - 0.02, 80, 56),
     new T.ShaderMaterial({
       vertexShader:
         'varying vec3 v; void main(){v=normalMatrix*normal; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -56,13 +55,23 @@ export function mountOrbit(
         'varying vec3 v;void main(){float rim=pow(1.-abs(normalize(v).z),2.6);gl_FragColor=vec4(vec3(.022,.075,.132)+vec3(.03,.41,.61)*rim,1.);}',
     }),
   )
-  const line = (parent: T.Object3D, points: T.Vector3[], c: number, opacity: number) =>
-    parent.add(
-      new T.Line(
-        new T.BufferGeometry().setFromPoints(points),
-        new T.LineBasicMaterial({ color: c, transparent: true, opacity }),
-      ),
-    )
+  // Batch lines by coordinate system and material, instead of drawing each arc separately.
+  const batches = new Map<string, T.LineSegments>()
+  const line = (parent: T.Object3D, points: T.Vector3[], color: number, opacity: number) => {
+    const key = parent.id + '-' + color
+    let lines = batches.get(key)
+    if (!lines) {
+      lines = new T.LineSegments(
+        new T.BufferGeometry(),
+        new T.LineBasicMaterial({ color, transparent: true, opacity }),
+      )
+      lines.userData.vertices = []
+      batches.set(key, lines)
+      parent.add(lines)
+    }
+    const coords = lines.userData.vertices
+    for (let i = 1; i < points.length; i++) coords.push(points[i - 1], points[i])
+  }
   for (let i = 0; i < 18; i++)
     line(
       b,
@@ -97,7 +106,11 @@ export function mountOrbit(
     [31, 30],
   ]
   const glow = new T.MeshBasicMaterial({ color: 0xd7f9ff })
-  for (let h of hubs) mesh(b, nodeGeometry, glow, ...pt(...h, rad + 0.017).toArray())
+  const marker = new T.Matrix4(),
+    position = new T.Vector3()
+  const nodes = new T.InstancedMesh(new T.SphereGeometry(0.041, 10, 8), glow, hubs.length)
+  hubs.forEach(([lon, lat], i) => nodes.setMatrixAt(i, marker.makeTranslation(pt(lon, lat, rad + 0.017))))
+  b.add(nodes)
   for (let [i, j] of [
     [0, 3],
     [0, 2],
@@ -135,7 +148,7 @@ export function mountOrbit(
     })
     const curve = new T.CatmullRomCurve3(path)
     line(b, path, 0x79d7ff, 0.79)
-    travellers.push([mesh(b, packetGeometry, glow), curve])
+    travellers.push(curve)
   }
   for (let i = 0; i < 3; i++) {
     const ring = new T.Group()
@@ -157,8 +170,16 @@ export function mountOrbit(
     )
   }
 
+  batches.forEach((lines) => {
+    lines.geometry.setFromPoints(lines.userData.vertices)
+    delete lines.userData.vertices
+  })
+  const packets = new T.InstancedMesh(new T.SphereGeometry(0.031, 8, 6), glow, travellers.length)
+  packets.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  packets.frustumCulled = false
+  b.add(packets)
   const renderer = new T.WebGLRenderer({ canvas: context.canvas, context, alpha: true, antialias: true })
-  renderer.setPixelRatio(Math.min(1.6, window.devicePixelRatio))
+
   const canvas = renderer.domElement
   host.append(canvas)
   let paused = initialPause,
@@ -169,25 +190,34 @@ export function mountOrbit(
     elapsed = 0,
     zoom = 0,
     angle = 0,
+    velocity = 0,
+    movedAt = 0,
     drag: number | undefined
   function draw(now: number) {
     frame = 0
     if (!visible || document.hidden) return
     const dt = Math.min(0.06, (now - last) / 1000)
-    if (!paused && dt < 1 / 35) {
+    const interacting = drag !== undefined || Math.abs(velocity) > 0.02 || Math.abs(zoom - Number(far)) > 0.01
+    if (!paused && !interacting && dt < 1 / 35) {
       schedule()
       return
     }
     last = now
-    if (!paused) elapsed += dt
+    if (!paused && drag === undefined) {
+      elapsed += dt
+      angle += velocity * dt
+      velocity *= Math.exp(-dt * 7)
+    }
     zoom = paused ? Number(far) : zoom + (Number(far) - zoom) * (1 - Math.exp(-dt * 5))
     a.rotation.set(0.2, 0.1, -0.28)
     b.rotation.y = -0.71 + angle - elapsed * 0.055
     b.rotation.x = 0.45
     a.scale.setScalar(Math.min(1, camera.aspect * 0.875) * (1.005 - 0.185 * zoom))
-    travellers.forEach(([obj, curve], i) =>
-      curve.getPoint((elapsed * (0.13 + (i % 4) * 0.048) + i * 0.282) % 1, obj.position),
-    )
+    travellers.forEach((curve, i) => {
+      curve.getPoint((elapsed * (0.13 + (i % 4) * 0.048) + i * 0.282) % 1, position)
+      packets.setMatrixAt(i, marker.makeTranslation(position))
+    })
+    packets.instanceMatrix.needsUpdate = true
     renderer.render(scene, camera)
     if (!paused) schedule()
   }
@@ -200,7 +230,7 @@ export function mountOrbit(
     if (!w || !h) return
     camera.aspect = w / h
     camera.updateProjectionMatrix()
-    renderer.setSize(w, h, false)
+    renderer.setDrawingBufferSize(w, h, Math.min(window.devicePixelRatio, 1.5, Math.sqrt(770000 / (w * h))))
     schedule()
   })
   const watch = new IntersectionObserver(([entry]) => {
@@ -211,15 +241,23 @@ export function mountOrbit(
   resize.observe(host)
   document.addEventListener('visibilitychange', schedule)
   canvas.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0) return
     drag = e.clientX
+    velocity = 0
+    movedAt = e.timeStamp
     canvas.setPointerCapture(e.pointerId)
   }
   canvas.onlostpointercapture = () => {
+    if (paused || performance.now() - movedAt > 75) velocity = 0
     drag = undefined
   }
   canvas.onpointermove = (e) => {
-    if (drag !== undefined) {
-      angle += (e.clientX - drag) * 0.009
+    if (e.isPrimary && drag !== undefined) {
+      const delta = (e.clientX - drag) * Math.min(0.014, 6 / host.clientWidth)
+      const speed = (delta * 1000) / Math.max(8, e.timeStamp - movedAt)
+      velocity = paused ? 0 : Math.max(-3, Math.min(3, velocity * 0.45 + speed * 0.55))
+      movedAt = e.timeStamp
+      angle += delta
       drag = e.clientX
       schedule()
     }
@@ -227,6 +265,7 @@ export function mountOrbit(
   return {
     pause(on: boolean) {
       paused = on
+      velocity = 0
       schedule()
     },
     distance(on: boolean) {
@@ -246,6 +285,8 @@ export function mountOrbit(
         }
       })
       for (const resource of resources) resource.dispose()
+      nodes.dispose()
+      packets.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
       canvas.remove()

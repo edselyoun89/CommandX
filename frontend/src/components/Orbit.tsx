@@ -24,7 +24,7 @@ export default function Orbit() {
       observer.disconnect()
       const context = document
         .createElement('canvas')
-        .getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' })
+        .getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'default' })
       if (!context) return
       Promise.all([import('./orbitScene'), import('./orbitMap')])
         .then(([{ mountOrbit }, { landMask }]) => {

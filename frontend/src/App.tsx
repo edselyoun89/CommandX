@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './hooks/useAuth'
 import { Loading } from './ui'
 import Layout from './components/Layout'
@@ -15,6 +15,7 @@ const Admin = lazy(() => import('./pages/Admin'))
 const Transactions = lazy(() => import('./pages/Transactions'))
 const Billing = lazy(() => import('./pages/Billing'))
 export default function App() {
+  const location = useLocation()
   const { token, isLoading } = useAuth()
   if (isLoading) return <Loading />
   return (
@@ -23,7 +24,18 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/login" element={token ? <Navigate to="/profile" replace /> : <Login />} />
         <Route path="/register" element={token ? <Navigate to="/profile" replace /> : <Login register />} />
-        <Route element={token ? <Layout /> : <Navigate to="/login" replace />}>
+        <Route
+          element={
+            token ? (
+              <Layout />
+            ) : (
+              <Navigate
+                to={'/login?next=' + encodeURIComponent(location.pathname + location.search)}
+                replace
+              />
+            )
+          }
+        >
           <Route path="/billing" element={<Billing />} />
           <Route path="/billing/vps" element={<Billing page="cloud" />} />
           <Route path="/cloud" element={<Billing page="cloud" />} />
