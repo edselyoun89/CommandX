@@ -1,8 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react'
-import { ImportHostKey } from './ImportHostKey'
-import HostFingerprint from './HostFingerprint'
+import HostIdentity from './HostIdentity'
 import apiClient from '../api/client'
-import { CopyText } from '../ui'
 import { tr } from '../locale'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -22,7 +20,18 @@ export default function ServerForm({
   const [auth, change] = useState(s?.auth_type || 'password'),
     cache = useQueryClient()
   const [reveal, showPassword] = useState(false)
-  const [key, setKey] = useState(s?.host_key || '')
+  const [host, setHost] = useState(s?.host || '')
+  const [port, setPort] = useState(String(s?.port ?? 22))
+  const [checking, setChecking] = useState(false)
+  const [blocked, setBlocked] = useState(true)
+  const endpoint = JSON.stringify([host.trim(), port])
+  const sameDestination = s && s.host === host.trim() && s.port === Number(port)
+  function changeHost(host: string, port: string) {
+    if (JSON.stringify([host.trim(), port]) !== endpoint) setChecking(false)
+    setHost(host)
+    setPort(port)
+    showPassword(false)
+  }
   const task = useMutation({
     gcTime: 0,
     mutationFn: async (data: ServerCreate) => {
@@ -57,6 +66,7 @@ export default function ServerForm({
         className="server-form stack"
         onSubmit={(e) => {
           e.preventDefault()
+          if (checking || blocked || task.isPending) return
           const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>
           task.mutate({
             ...f,
@@ -94,14 +104,33 @@ export default function ServerForm({
               name="host"
               required
               placeholder={tr('IP-адрес или домен', 'IP address or domain')}
-              defaultValue={s?.host}
+              value={host}
+              onChange={(e) => changeHost(e.target.value, port)}
             />
           </label>
           <label>
             {tr('Порт', 'Port')}{' '}
-            <input type="number" name="port" required min={1} max={65535} defaultValue={s?.port || 22} />
+            <input
+              type="number"
+              name="port"
+              required
+              min={1}
+              max={65535}
+              value={port}
+              onChange={(e) => changeHost(host, e.target.value)}
+            />
           </label>
         </div>
+        <HostIdentity
+          key={endpoint}
+          host={host.trim()}
+          port={Number(port)}
+          local={!!profile?.local_mode}
+          initial={sameDestination ? s.host_key || '' : ''}
+          busy={checking}
+          setBlocked={setBlocked}
+          setBusy={setChecking}
+        />
         <label>
           {tr('Пользователь', 'User')}{' '}
           <input required name="username" defaultValue={s?.username} autoComplete="off" />
@@ -119,46 +148,52 @@ export default function ServerForm({
             <option value="private_key">{tr('SSH-ключ', 'SSH key')}</option>
           </select>
         </label>
-        {auth === 'password' ? (
-          <label>
-            {tr('Пароль', 'Password')}{' '}
-            <span className="ssh-password">
-              <input
-                required={!s || auth !== s.auth_type}
-                name="password"
-                type={reveal ? 'text' : 'password'}
-                placeholder={
-                  s?.auth_type === 'password'
-                    ? tr('Оставьте пустым, чтобы сохранить пароль', 'Leave empty to keep password')
-                    : undefined
-                }
-                autoComplete="new-password"
-              />
-              <button
-                type="button"
-                className="icon ghost"
-                aria-pressed={reveal}
-                aria-label={
-                  reveal ? tr('Скрыть пароль', 'Hide password') : tr('Показать пароль', 'Show password')
-                }
-                onClick={() => showPassword(!reveal)}
-              >
-                {reveal ? <EyeOff /> : <Eye />}
-              </button>
-            </span>
-          </label>
-        ) : (
-          <>
+        <div className="stack" key={'credentials' + endpoint}>
+          {auth === 'password' ? (
             <label>
-              {tr('Приватный ключ', 'Private key')}{' '}
-              <textarea className="mono" name="private_key" required={!s || auth !== s.auth_type} />
+              {tr('Пароль', 'Password')}{' '}
+              <span className="ssh-password">
+                <input
+                  required={!sameDestination || auth !== s.auth_type}
+                  name="password"
+                  type={reveal ? 'text' : 'password'}
+                  placeholder={
+                    s?.auth_type === 'password'
+                      ? tr('Оставьте пустым, чтобы сохранить пароль', 'Leave empty to keep password')
+                      : undefined
+                  }
+                  autoComplete="new-password"
+                />
+                <button
+                  type="button"
+                  className="icon ghost"
+                  aria-pressed={reveal}
+                  aria-label={
+                    reveal ? tr('Скрыть пароль', 'Hide password') : tr('Показать пароль', 'Show password')
+                  }
+                  onClick={() => showPassword(!reveal)}
+                >
+                  {reveal ? <EyeOff /> : <Eye />}
+                </button>
+              </span>
             </label>
-            <label>
-              {tr('Пароль ключа, если есть', 'Key passphrase, if set')}{' '}
-              <input name="passphrase" type="password" autoComplete="new-password" />
-            </label>
-          </>
-        )}
+          ) : (
+            <>
+              <label>
+                {tr('Приватный ключ', 'Private key')}{' '}
+                <textarea
+                  className="mono"
+                  name="private_key"
+                  required={!sameDestination || auth !== s.auth_type}
+                />
+              </label>
+              <label>
+                {tr('Пароль ключа, если есть', 'Key passphrase, if set')}{' '}
+                <input name="passphrase" type="password" autoComplete="new-password" />
+              </label>
+            </>
+          )}
+        </div>
         {s && (
           <small>
             {tr(
@@ -167,57 +202,12 @@ export default function ServerForm({
             )}
           </small>
         )}
-        <label>
-          <span>
-            {tr('Открытый ключ хоста', 'Host public key')}{' '}
-            <small>
-              {profile?.local_mode
-                ? tr('· для проверки SSH', '· for SSH verification')
-                : tr('· обязательно', '· required')}
-            </small>
-          </span>
-          <input
-            name="host_key"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-            required={profile?.local_mode === false}
-            maxLength={2048}
-            spellCheck={false}
-            autoComplete="off"
-          />
-        </label>
-        <ImportHostKey onKey={setKey} />
-        <HostFingerprint value={key} />
-        <small>
-          {tr(
-            'В консоли провайдера на Linux выполните команду и вставьте всю строку из результата.',
-            'Run this in your provider’s Linux console and paste the full output line.',
-          )}
-          <span className="row host-guide">
-            <code>cat /etc/ssh/ssh_host_ed25519_key.pub</code>
-            <CopyText text="cat /etc/ssh/ssh_host_ed25519_key.pub" />
-          </span>
-          {tr(
-            'Перед сохранением сверьте отпечаток SHA256 с результатом второй команды.',
-            'Before saving, compare the SHA256 fingerprint with the output of this command.',
-          )}
-          <span className="row host-guide">
-            <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>
-            <CopyText text="ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub" />
-          </span>
-          {profile?.local_mode &&
-            !key &&
-            tr(
-              'Без ключа здесь вход возможен только при наличии записи в known_hosts панели.',
-              'Leave blank only if the key is already in the panel’s known_hosts file.',
-            )}
-        </small>
         {task.isError && <Failure text={errorText(task.error)} />}
         <div className="actions">
           <button type="button" onClick={cancel}>
             {tr('Отмена', 'Cancel')}{' '}
           </button>
-          <button type="submit" className="primary" disabled={task.isPending}>
+          <button type="submit" className="primary" disabled={task.isPending || checking || blocked}>
             {task.isPending
               ? tr('Сохранение…', 'Saving…')
               : s

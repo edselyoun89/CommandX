@@ -1,7 +1,28 @@
+from django.conf import settings
 from django.db import transaction
 from rest_framework import serializers
 
 from .models import Server, ServerMetric, ServerWatch, WatchEvent
+
+
+class HostEndpointSerializer(serializers.Serializer):
+    host = serializers.CharField(max_length=255)
+    port = serializers.IntegerField(min_value=1, max_value=65535, default=22)
+
+    def validate_host(self, host):
+        return validate_host_name(host)
+
+
+def validate_host_name(host):
+    from django.core.exceptions import ValidationError
+    from django.core.validators import DomainNameValidator, validate_ipv46_address
+
+    try:
+        validate_ipv46_address(host)
+    except ValidationError:
+        if host != "localhost":
+            DomainNameValidator()(host)
+    return host
 
 
 class ServerSerializer(serializers.ModelSerializer):
@@ -49,15 +70,7 @@ class ServerSerializer(serializers.ModelSerializer):
     port = serializers.IntegerField(min_value=1, max_value=65535, required=False)
 
     def validate_host(self, host):
-        from django.core.exceptions import ValidationError
-        from django.core.validators import DomainNameValidator, validate_ipv46_address
-
-        try:
-            validate_ipv46_address(host)
-        except ValidationError:
-            if host != "localhost":
-                DomainNameValidator()(host)
-        return host
+        return validate_host_name(host)
 
     def validate(self, data):
         old = self.instance
@@ -88,6 +101,12 @@ class ServerSerializer(serializers.ModelSerializer):
                 data.get('host', old.host) != old.host or data.get('port', old.port) != old.port
             ) and 'host_key' not in data:
                 data['host_key'] = ''
+        if (
+            not settings.LOCAL_MODE
+            and (changed or 'host_key' in data or data.get(required) or data.get('passphrase'))
+            and not data.get('host_key', getattr(old, 'host_key', ''))
+        ):
+            raise serializers.ValidationError({'host_key': 'Подтвердите открытый ключ сервера'})
         if changed or data.get(required) or data.get('passphrase'):
             data.update(checked_at=None, check_ms=None, check_code='')
         if not data.get(required):

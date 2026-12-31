@@ -100,6 +100,7 @@ apiClient.interceptors.response.use(
     config.retried = true
     const refresh = sessionStorage.getItem('refresh_token')
     try {
+      // A completed sign-out may leave requests in flight. They no longer own the session.
       if (!refresh) throw error
       const latest = sessionStorage.getItem('access_token')
       if (config.headers.Authorization === 'Bearer ' + latest) {
@@ -119,8 +120,9 @@ apiClient.interceptors.response.use(
       return apiClient.request(config)
     } catch (reason) {
       if (
-        !refresh ||
-        (axios.isAxiosError(reason) && [400, 401, 403].includes(reason.response?.status || 0))
+        sessionStorage.getItem('access_token') &&
+        sessionStorage.getItem('refresh_token') === refresh &&
+        (!refresh || (axios.isAxiosError(reason) && [400, 401, 403].includes(reason.response?.status || 0)))
       ) {
         sessionStorage.clear()
         window.location.replace('/login')

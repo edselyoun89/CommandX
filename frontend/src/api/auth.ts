@@ -1,9 +1,11 @@
 import { english } from '../locale'
 import apiClient from './client'
 
-export interface LoginCredentials {
+export type SecondFactorProof =
+  { otp?: string; recovery_code?: never } | { recovery_code: string; otp?: never }
+
+export type LoginCredentials = SecondFactorProof & {
   next?: string
-  otp?: string
   username: string
   password: string
 }

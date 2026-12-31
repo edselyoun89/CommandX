@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './hooks/useAuth'
 import { Loading } from './ui'
@@ -7,6 +7,11 @@ const PublicLayout = lazy(() => import('./pages/Home'))
 const Login = lazy(() => import('./pages/Login'))
 const Profile = lazy(() => import('./pages/Profile'))
 const Security = lazy(() => import('./pages/Security'))
+const RecoveryCodes = lazy(() =>
+  import('./pages/Security').then(({ RecoveryCodes }) => ({
+    default: RecoveryCodes,
+  })),
+)
 const Overview = lazy(() => import('./pages/Overview'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const ServerDetail = lazy(() => import('./pages/ServerDetail'))
@@ -17,7 +22,15 @@ const Billing = lazy(() => import('./pages/Billing'))
 export default function App() {
   const location = useLocation()
   const { token, isLoading } = useAuth()
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>()
   if (isLoading) return <Loading />
+  // All sessions have ended. Unmount the workspace and its background requests.
+  if (recoveryCodes)
+    return (
+      <Suspense fallback={<Loading />}>
+        <RecoveryCodes codes={recoveryCodes} clearCodes={setRecoveryCodes} />
+      </Suspense>
+    )
   return (
     <Suspense fallback={<Loading />}>
       <Routes>
@@ -46,7 +59,7 @@ export default function App() {
           <Route path="/cloud" element={<Billing page="cloud" />} />
           <Route path="/cloud/:id" element={<Billing page="cloud" />} />
           <Route path="/profile" element={<Profile />} />
-          <Route path="/security" element={<Security />} />
+          <Route path="/security" element={<Security onRecoveryCodes={setRecoveryCodes} />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/transactions" element={<Transactions />} />
           <Route path="/deposit" element={<Billing page="balance" />} />

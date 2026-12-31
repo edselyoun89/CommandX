@@ -1,0 +1,42 @@
+.host-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  border-block: 1px solid var(--line);
+  padding-block: 16px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.host-identity strong,
+.host-identity .confirm-key {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.host-identity .confirm-key input {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.host-identity strong svg,
+.host-identity summary {
+  color: var(--accent);
+}
+.host-identity summary {
+  cursor: pointer;
+  padding-block: 4px;
+  font-size: 13px;
+}
+.host-identity details small {
+  display: block;
+  margin-block: 9px;
+}
+.host-identity .fetch-host-key {
+  border: 1px solid var(--line);
+  justify-self: start;
+}
+.host-identity .host-digest {
+  user-select: all;
+  line-height: 1.55;
+  font-size: 13px;
+}
