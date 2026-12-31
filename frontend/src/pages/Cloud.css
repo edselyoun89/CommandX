@@ -324,3 +324,89 @@
     transform: translateY(-3px);
   }
 }
+
+.checkout-flow {
+  gap: 18px;
+}
+.flow-steps {
+  display: flex;
+  gap: 6px;
+}
+.flow-steps i {
+  background: var(--line);
+  height: 3px;
+  flex: 1;
+  border-radius: 4px;
+}
+.flow-steps i:first-child,
+.flow-steps i.on {
+  background: var(--accent);
+}
+.flow-cost {
+  display: grid;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 18px;
+}
+.flow-cost strong,
+.receipt strong {
+  font-size: clamp(28px, 5vw, 36px);
+  letter-spacing: -0.04em;
+}
+.flow-method {
+  display: grid;
+  grid-template-columns: 24px 1fr 20px;
+  text-align: left;
+  gap: 12px;
+  padding: 14px;
+}
+.flow-method small,
+.payment-entry small {
+  display: block;
+  color: var(--sub);
+}
+.flow-method[aria-pressed='true'],
+.quick-amounts button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--high);
+}
+.quick-amounts button {
+  min-width: 0;
+  flex: auto;
+  padding-inline: 8px;
+}
+.checkout-flow .primary {
+  min-height: 48px;
+}
+.flow-summary span {
+  color: var(--sub);
+}
+.receipt {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.receipt > svg {
+  width: 48px;
+  height: 48px;
+  align-self: center;
+  margin: 14px auto 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .receipt > svg {
+    animation: receipt-show 0.38s ease-out;
+  }
+  .flow-steps i {
+    transition: background 0.22s;
+  }
+}
+@keyframes receipt-show {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}

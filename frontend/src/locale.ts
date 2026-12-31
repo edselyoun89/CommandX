@@ -61,6 +61,7 @@ const notices: Record<string, string> = {
   'Заказ или конфигурация уже заняты. Обновите страницу.':
     'This order or configuration is already in use. Refresh the page.',
   'Услуга сейчас недоступна': 'This service is currently unavailable.',
+  'Данные заказа изменились. Откройте заказ заново.': 'The order changed. Please reopen it.',
   'Операция недоступна': 'Operation unavailable.',
   'Каталог недоступен': 'Folder unavailable.',
   'Недопустимый путь': 'Invalid path.',

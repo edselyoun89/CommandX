@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 
 from .ai_views import ai_chat
 from .checkout import Checkout, Notice, catalog, public_plans
+from .local_checkout import LocalCheckout
 from .payment_views import (
     allocated_server_create_directory,
     allocated_server_create_file,
@@ -45,6 +46,7 @@ urlpatterns = [
     path('workspace/', workspace, name='workspace'),
     path('billing/plans/', public_plans, name='public-plans'),
     path('billing/', catalog, name='billing-catalog'),
+    path('billing/local/', LocalCheckout.as_view(), name='local-checkout'),
     path('billing/orders/', Checkout.as_view(), name='checkout'),
     path('billing/orders/<uuid:pk>/', Checkout.as_view(), name='checkout-status'),
     path('billing/notice/', Notice.as_view(), name='checkout-notice'),
