@@ -6,6 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -159,10 +161,22 @@ class ProductTests(APITestCase):
 
     @override_settings(LOCAL_MODE=False)
     def test_hosted_entitlements(self):
+        host_key = (
+            Ed25519PrivateKey.generate()
+            .public_key()
+            .public_bytes(serialization.Encoding.OpenSSH, serialization.PublicFormat.OpenSSH)
+            .decode()
+        )
         for i in range(3):
             response = self.post(
                 'servers/',
-                dict(name=f'Node {i}', host='node.example.org', username='reader', password='Test'),
+                dict(
+                    name=f'Node {i}',
+                    host='node.example.org',
+                    username='reader',
+                    password='Test',
+                    host_key=host_key,
+                ),
             )
             self.assertEqual(response.status_code, 201 if i < 2 else 403)
         self.assertEqual(Server.objects.filter(created_by=self.user).count(), 2)

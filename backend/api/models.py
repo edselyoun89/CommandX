@@ -65,6 +65,20 @@ def create_user_profile(sender, instance, created, **kwargs):
         UserProfile.objects.create(user=instance)
 
 
+class RecoveryCode(models.Model):
+    """Only unused, account-bound digests are retained."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    digest = models.CharField(max_length=64, unique=True)
+
+
+class LoginEvent(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    created_at = models.DateTimeField(auto_now_add=True)
+    device = models.CharField(max_length=64)
+    method = models.CharField(max_length=8)
+
+
 class EmailVerification(models.Model):
     """One current challenge and one send budget per normalized address."""
 
@@ -350,7 +364,9 @@ class LocalPurchase(models.Model):
     class Meta:
         ordering = ['-revision']
         constraints = [
-            models.UniqueConstraint(fields=['user','request_id'],name='local_purchase_once'),
-            models.UniqueConstraint(fields=['user','revision'],name='local_purchase_sequence'),
-            models.CheckConstraint(condition=models.Q(balance__gte=0,amount__gt=0),name='local_purchase_funds'),
+            models.UniqueConstraint(fields=['user', 'request_id'], name='local_purchase_once'),
+            models.UniqueConstraint(fields=['user', 'revision'], name='local_purchase_sequence'),
+            models.CheckConstraint(
+                condition=models.Q(balance__gte=0, amount__gt=0), name='local_purchase_funds'
+            ),
         ]

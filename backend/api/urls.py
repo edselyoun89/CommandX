@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 
 from .ai_views import ai_chat
 from .checkout import Checkout, Notice, catalog, public_plans
+from .host_identity import HostIdentityView
 from .local_checkout import LocalCheckout
 from .payment_views import (
     allocated_server_create_directory,
@@ -44,6 +45,7 @@ router = DefaultRouter()
 router.register(r'servers', ServerViewSet, basename='server')
 
 urlpatterns = [
+    path('servers/identity/', HostIdentityView.as_view(), name='host-identity'),
     path('workspace/', workspace, name='workspace'),
     path('billing/plans/', public_plans, name='public-plans'),
     path('billing/', catalog, name='billing-catalog'),

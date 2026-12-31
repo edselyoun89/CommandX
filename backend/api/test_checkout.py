@@ -328,7 +328,13 @@ class CheckoutTests(APITestCase):
         for i in range(6):
             resp = self.client.post(
                 '/api/servers/',
-                dict(name=f'Node {i}', host='node.example.org', username='deploy', password='Test'),
+                dict(
+                    name=f'Node {i}',
+                    host='node.example.org',
+                    username='deploy',
+                    password='Test',
+                    host_key=self.key,
+                ),
                 format='json',
             )
             self.assertEqual(resp.status_code, 201 if i < 5 else 403)

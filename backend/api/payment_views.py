@@ -100,7 +100,7 @@ def get_transactions(request):
 
     if settings.LOCAL_MODE:
         transactions_data.extend(local_transactions(request.user))
-        transactions_data.sort(key=lambda item:item['created_at'],reverse=True)
+        transactions_data.sort(key=lambda item: item['created_at'], reverse=True)
     return Response(transactions_data)
 
 
