@@ -2,6 +2,7 @@
 name: Предложение
 about: Улучшение рабочего сценария
 title: "[Feature] "
+labels: enhancement
 ---
 
 ### Задача пользователя
