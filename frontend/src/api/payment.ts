@@ -2,6 +2,8 @@ import apiClient from './client'
 import { DetailedStatsResponse, MetricData } from './servers'
 
 export interface Transaction {
+  local?:boolean
+  source?:string
   id: number
   type: 'vps' | 'deposit' | 'subscription_pro' | 'subscription_plus' | 'admin_grant'
   type_display: string

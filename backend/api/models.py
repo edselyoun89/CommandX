@@ -313,3 +313,26 @@ class WatchEvent(models.Model):
     class Meta:
         ordering = ['-created_at', '-pk']
         indexes = [models.Index(fields=['server', '-created_at'])]
+
+
+class LocalPurchase(models.Model):
+    """Append-only local ledger. Never joined to merchant orders or service entitlements."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    request_id = models.UUIDField()
+    revision = models.PositiveIntegerField()
+    plan = models.CharField(max_length=8)
+    source = models.CharField(max_length=8)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    balance = models.DecimalField(max_digits=10, decimal_places=2)
+    active_plan = models.CharField(max_length=8)
+    expires = models.DateTimeField(null=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-revision']
+        constraints = [
+            models.UniqueConstraint(fields=['user','request_id'],name='local_purchase_once'),
+            models.UniqueConstraint(fields=['user','revision'],name='local_purchase_sequence'),
+            models.CheckConstraint(condition=models.Q(balance__gte=0,amount__gt=0),name='local_purchase_funds'),
+        ]

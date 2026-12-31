@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { tr } from '../locale'
 import { useQuery } from '@tanstack/react-query'
 import { paymentApi } from '../api/payment'
@@ -9,7 +10,11 @@ export default function Transactions() {
   })
   return (
     <>
-      <Title title={tr('История транзакций', 'Transaction history')} />
+      <Title title={tr('История транзакций', 'Transaction history')}>
+        <Link className="btn" to="/payments">
+          {tr('Платежи', 'Payments')}
+        </Link>
+      </Title>
       {isLoading ? (
         <Loading />
       ) : !data ? (
@@ -49,7 +54,13 @@ export default function Transactions() {
                       }[t.type] || t.type_display,
                     )}
                   </td>
-                  <td>{t.description}</td>
+                  <td>
+                    {t.local
+                      ? t.source === 'balance'
+                        ? tr('С баланса', 'From balance')
+                        : tr('На устройстве', 'On device')
+                      : t.description}
+                  </td>
                   <td className="mono">
                     {t.type.startsWith('subscription') || t.type === 'vps' ? '−' : ''}
                     {t.amount.toFixed(2)} ₽

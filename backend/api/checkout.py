@@ -14,7 +14,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import rentals, yookassa
+from . import local_checkout, rentals, yookassa
 from .models import CheckoutOrder as Order
 from .models import Transaction, UserProfile
 from .plans import HOST_LIMITS, PLAN_DAYS, PLAN_PRICES, activate, active_plan, can_extend
@@ -63,6 +63,8 @@ def public_plans(request):
 @api_view(['GET'])
 def catalog(request):
     user = request.user
+    if settings.LOCAL_MODE:
+        return Response(local_checkout.catalog(user))
     profile = UserProfile.objects.get(user=user)
     plan = active_plan(profile)
     busy = set(Order.objects.filter(slot__isnull=False).values_list('slot', flat=True))

@@ -24,6 +24,7 @@ from .allocated_server_utils import (
     upload_file_local,
     write_file_local,
 )
+from .local_checkout import local_transactions
 from .models import AllocatedServer, ServerMetric, Transaction, UserProfile
 from .plans import PLAN_PRICES, activate, can_extend
 
@@ -97,6 +98,9 @@ def get_transactions(request):
             }
         )
 
+    if settings.LOCAL_MODE:
+        transactions_data.extend(local_transactions(request.user))
+        transactions_data.sort(key=lambda item:item['created_at'],reverse=True)
     return Response(transactions_data)
 
 

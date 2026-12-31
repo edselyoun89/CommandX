@@ -6,13 +6,16 @@ import api from '../api/client'
 import { tr as t } from '../locale'
 import { Title, Loading, Failure, Modal, date, errorText, useProfile } from '../ui'
 import HostFingerprint from '../components/HostFingerprint'
+import { LocalPayment, LocalReceipt } from './LocalPayment'
+import { rub } from './money'
 import './Cloud.css'
 
 type Plan = 'free' | 'pro' | 'plus'
 type Offer = { sku: string; name: string; amount: string; available: boolean }
-type Source = 'gateway' | 'balance'
+type Source = 'gateway' | 'balance' | 'local'
 type Order = {
   source: Source
+  balance_after?: string
   created: string
   id: string
   amount: string
@@ -20,7 +23,7 @@ type Order = {
   plan: string
   sku: string
   test: boolean
-  state: 'pending' | 'paid' | 'review' | 'canceled'
+  state: 'completed' | 'pending' | 'paid' | 'review' | 'canceled'
   expires: string | null
   address: string | null
   machine: string
@@ -35,7 +38,9 @@ type Catalog = {
   prices: Record<'pro' | 'plus', string>
   next_id: string
   approved: boolean
-  mode: 'off' | 'test' | 'live'
+  local_expires?: string
+  revision?: number
+  mode: 'local' | 'off' | 'test' | 'live'
   connections: number
   offers: Offer[]
   rentals: Order[]
@@ -43,6 +48,7 @@ type Catalog = {
   recent: Order[]
 }
 type Purchase = {
+  revision?: number
   source: Source
   id: string
   plan: string
@@ -52,6 +58,7 @@ type Purchase = {
   renewal_of?: string
 }
 const state: Record<string, string> = {
+  completed: t('Завершён', 'Completed'),
   queued: t('В очереди', 'Queued'),
   creating: t('Создание', 'Creating'),
   booting: t('Установка ОС', 'Installing OS'),
@@ -63,11 +70,6 @@ const state: Record<string, string> = {
   paid: t('Оплачен', 'Paid'),
   pending: t('Ожидает оплаты', 'Awaiting payment'),
 }
-const rub = (price: string) =>
-  Number(price).toLocaleString(t('ru-RU', 'en-US'), {
-    minimumFractionDigits: Number.isInteger(Number(price)) ? 0 : 2,
-    maximumFractionDigits: 2,
-  }) + ' ₽'
 const depositName = t('Пополнение баланса', 'Balance top-up')
 const label = (o: Order) => (o.plan === 'deposit' ? depositName : o.name || o.plan.toUpperCase())
 const titles = {
@@ -78,6 +80,7 @@ const titles = {
   payments: t('Платежи', 'Payments'),
 }
 export default function Billing({ page = 'plans' }: { page?: keyof typeof titles }) {
+  const [receipt, showReceipt] = useState<Order>()
   const [amount, setAmount] = useState('')
   const value = amount.trim().replace(',', '.')
   const valid = /^\d{1,8}(?:\.\d{1,2})?$/.test(value) && Number(value) >= 1
@@ -101,12 +104,17 @@ export default function Billing({ page = 'plans' }: { page?: keyof typeof titles
     mutationFn: async (input: Purchase | string) =>
       (
         await api.post<Order>(
-          typeof input === 'string' ? '/billing/orders/' + input + '/' : '/billing/orders/',
+          typeof input === 'string'
+            ? '/billing/orders/' + input + '/'
+            : input.revision !== undefined
+              ? '/billing/local/'
+              : '/billing/orders/',
           typeof input === 'string' ? {} : input,
         )
       ).data,
     onSuccess: (result, input) => {
       select(undefined)
+      if (result.state === 'completed') showReceipt(result)
       if (result.plan === 'deposit') setAmount('')
       if (result.redirect?.startsWith('https://') && typeof input !== 'string')
         window.location.assign(result.redirect)
@@ -119,6 +127,7 @@ export default function Billing({ page = 'plans' }: { page?: keyof typeof titles
   if (!catalog.data) return catalog.isLoading ? <Loading /> : <Failure retry={catalog.refetch} />
   if (!profile) return <Loading />
   const d = catalog.data
+  const local = d.mode === 'local'
   const blocked = !!d.pending || pay.isPending
   const balance = d.balance ?? String(profile.balance)
   const canFund = valid && Math.round(Number(value) * 100) + Math.round(Number(balance) * 100) <= 9999999999
@@ -142,6 +151,7 @@ export default function Billing({ page = 'plans' }: { page?: keyof typeof titles
     pay.reset()
     select({
       id: d.next_id,
+      revision: d.revision,
       source: 'gateway',
       plan,
       expected_amount: amount,
@@ -166,13 +176,15 @@ export default function Billing({ page = 'plans' }: { page?: keyof typeof titles
       {(page === 'subscription' || page === 'plans') && (
         <div className="credit-strip row wrap">
           <div>
-            <b className="orange">{profile.local_mode ? t('Локально', 'Local') : d.plan.toUpperCase()}</b>
+            <b className="orange">
+              {profile.local_mode && d.plan === 'free' ? t('Локально', 'Local') : d.plan.toUpperCase()}
+            </b>
             {t('Свои серверы', 'Own servers')} · {d.connections}
             {profile.local_mode ? t(' · без ограничений', ' · unlimited') : ' / ' + d.limits[d.plan]}
             {d.plan !== 'free' && (
               <>
                 {' '}
-                · {t('до', 'until')} {date(profile.subscription_expires_at)}
+                · {t('до', 'until')} {date(d.local_expires || profile.subscription_expires_at)}
               </>
             )}
           </div>
@@ -184,7 +196,7 @@ export default function Billing({ page = 'plans' }: { page?: keyof typeof titles
       {page === 'subscription' && (
         <section className="box stack">
           <h2>
-            {profile.local_mode
+            {profile.local_mode && d.plan === 'free'
               ? t('Свои серверы без подписки', 'Connect your own servers without a plan')
               : d.plan.toUpperCase()}
           </h2>
@@ -271,10 +283,15 @@ export default function Billing({ page = 'plans' }: { page?: keyof typeof titles
             <h2>{t('Доступно на балансе', 'Available balance')}</h2>
             <strong className="bill-price">{rub(balance)}</strong>
             <p>
-              {t(
-                'С баланса можно оплатить подписку, аренду и продление VPS. Зачисляем деньги после подтверждения ЮKassa.',
-                'Use your balance for subscriptions, VPS rentals and renewals. Funds are credited after confirmation by YooKassa.',
-              )}
+              {local
+                ? t(
+                    'Пополните баланс, чтобы оплатить подписку на этом устройстве.',
+                    'Top up your balance to pay for a subscription on this device.',
+                  )
+                : t(
+                    'С баланса можно оплатить подписку, аренду и продление VPS. Зачисляем деньги после подтверждения ЮKassa.',
+                    'Use your balance for subscriptions, VPS rentals and renewals. Funds are credited after confirmation by YooKassa.',
+                  )}
             </p>
             <div className="row wrap">
               <Link className="btn" to="/payments">
@@ -305,6 +322,18 @@ export default function Billing({ page = 'plans' }: { page?: keyof typeof titles
                 onChange={(e) => setAmount(e.target.value)}
               />
             </label>
+            <div className="row wrap quick-amounts">
+              {[200, 500, 1000].map((n) => (
+                <button
+                  type="button"
+                  key={n}
+                  aria-pressed={Number(value) === n}
+                  onClick={() => setAmount(String(n))}
+                >
+                  {rub(String(n))}
+                </button>
+              ))}
+            </div>
             {amount && !canFund && (
               <small role="alert">
                 {valid
@@ -351,7 +380,12 @@ export default function Billing({ page = 'plans' }: { page?: keyof typeof titles
                     <div>
                       <strong>{label(o)}</strong>
                       <small>
-                        {date(o.created)} · {o.source === 'balance' ? t('С баланса', 'Balance') : 'ЮKassa'}
+                        {date(o.created)} ·{' '}
+                        {o.source === 'balance'
+                          ? t('С баланса', 'Balance')
+                          : local
+                            ? t('На устройстве', 'On device')
+                            : 'ЮKassa'}
                       </small>
                     </div>
                     <div>
@@ -387,11 +421,16 @@ export default function Billing({ page = 'plans' }: { page?: keyof typeof titles
             {(['free', 'pro', 'plus'] as const).map((plan) => (
               <section
                 key={plan}
-                className={'box stack ' + (!profile.local_mode && plan === d.plan ? 'active-plan' : '')}
+                className={
+                  'box stack ' +
+                  ((!profile.local_mode || plan !== 'free') && plan === d.plan ? 'active-plan' : '')
+                }
               >
                 <div className="row spread">
                   <h2>{plan.toUpperCase()}</h2>
-                  {!profile.local_mode && plan === d.plan && <Check className="orange" />}
+                  {(!profile.local_mode || plan !== 'free') && plan === d.plan && (
+                    <Check className="orange" />
+                  )}
                 </div>
                 <div>
                   <strong className="bill-price">{plan === 'free' ? '0 ₽' : rub(d.prices[plan])}</strong>{' '}
@@ -425,9 +464,11 @@ export default function Billing({ page = 'plans' }: { page?: keyof typeof titles
                       ? t('Продлить', 'Renew')
                       : d.plan !== 'free'
                         ? t('После окончания тарифа', 'After current term')
-                        : d.mode === 'off'
-                          ? t('Условия заказа', 'Review order')
-                          : t('Подключить', 'Subscribe')}
+                        : local
+                          ? t('Оплатить', 'Pay')
+                          : d.mode === 'off'
+                            ? t('Условия заказа', 'Review order')
+                            : t('Подключить', 'Subscribe')}
                   </button>
                 )}
               </section>
@@ -556,7 +597,24 @@ export default function Billing({ page = 'plans' }: { page?: keyof typeof titles
           </div>
         </>
       )}
-      {selection && (
+      {receipt && <LocalReceipt order={receipt} close={() => showReceipt(undefined)} />}
+      {selection && local && (
+        <LocalPayment
+          name={selection.plan === 'deposit' ? depositName : selection.plan.toUpperCase()}
+          days={d.days}
+          deposit={selection.plan === 'deposit'}
+          amount={selection.expected_amount}
+          balance={balance}
+          busy={pay.isPending}
+          error={pay.isError ? errorText(pay.error) : undefined}
+          confirm={(source) => pay.mutate({ ...selection, source })}
+          close={() => {
+            pay.reset()
+            select(undefined)
+          }}
+        />
+      )}
+      {selection && !local && (
         <Modal
           title={t('Подтверждение заказа', 'Confirm order')}
           close={() => {
