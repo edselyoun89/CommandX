@@ -218,7 +218,7 @@ export default function VerifyEmail({ initial, target, reset }: Props) {
           className="btn primary"
           to={'/register?next=' + encodeURIComponent(target)}
           replace
-          onClick={reset}
+          onClick={location.pathname === '/register' ? reset : undefined}
         >
           {tr('Выбрать другое имя', 'Choose another username')}
         </Link>
@@ -227,7 +227,12 @@ export default function VerifyEmail({ initial, target, reset }: Props) {
           {tr('Вернуться к форме', 'Back to form')}
         </button>
       ) : (
-        <Link className="btn primary" to={signIn} replace onClick={reset}>
+        <Link
+          className="btn primary"
+          to={signIn}
+          replace
+          onClick={location.pathname === '/login' ? reset : undefined}
+        >
           {tr('Перейти ко входу', 'Go to sign in')}
         </Link>
       )}
